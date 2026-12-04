@@ -2925,6 +2925,16 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const pictures = idsOf(items, "image");
     const devices = idsOf(items, "device");
     const fixtures = idsOf(items, "fixture");
+    // A sink, toilet, stove, or other furnished piece is one object with its
+    // pipe or circuit point. Deleting the point alone did nothing: the piece
+    // still stood at the wall, so the next sync put the point straight back.
+    // Delete the piece too.
+    for (const entry of house.plumbing?.fixtures || []) {
+      if (fixtures.has(entry.id) && entry.furnitureId) furniture.add(entry.furnitureId);
+    }
+    for (const entry of house.electrical?.devices || []) {
+      if (devices.has(entry.id) && entry.furnitureId) furniture.add(entry.furnitureId);
+    }
     let next = cloneHouse(house);
     if (walls.size) next.walls = dropIds(next.walls, walls);
     if (walls.size || openings.size) {
