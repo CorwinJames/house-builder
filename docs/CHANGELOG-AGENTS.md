@@ -3,7 +3,7 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
-2026-12-03 | Claude | PR_LINK | Fix: deleting a furnished sink, toilet, stove, etc. by clicking its plumbing or electrical point said "Deleted" but it stayed (the sync re-made the point from the piece). Deleting the point now deletes the piece too. | —
+2026-12-03 | Claude | https://github.com/CorwinJames/house-builder/pull/50 | Fix: deleting a furnished sink, toilet, stove, etc. by clicking its plumbing or electrical point said "Deleted" but it stayed (the sync re-made the point from the piece). Deleting the point now deletes the piece too. | —
 
 2026-12-03 | Claude | https://github.com/CorwinJames/house-builder/pull/49 | Template "Our passive house" (new Ours group): 64 x 32 ft, ~1,800 sq ft inside, 3 bed, 2.5 bath + steam room + open glass shower to a walled garden, wet line on the north, rammed-earth interior heat wall, hempcrete outside, sun-sized south porch (tested at 48.1° N), cool cupboard, rain tanks at real size. | Passive stack vents vs code bath fans; electrical not placed; room sizes are a starting point.
 
