@@ -371,7 +371,7 @@
           "description": "Interior floor polygon, in order. Square feet come from this polygon.",
           "items": { "$ref": "#/$defs/point2" }
         },
-        "finish": { "enum": ["wood", "tile", "stone", "concrete"] },
+        "finish": { "enum": ["wood", "tile", "stone", "concrete", "earth"] },
         "conditioned": { "type": "boolean" },
         "outdoor": { "type": "boolean" },
         "labelAt": { "$ref": "#/$defs/point2" },

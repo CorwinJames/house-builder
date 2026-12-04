@@ -46,6 +46,7 @@ import { pointInRing } from "../build/space.js";
 import { openingFits, snapOpeningOffset } from "../build/openings.js";
 import { alignTargets, snapPoint, snapScale } from "../build/alignSnap.js";
 import { REVIEW_SOURCES, applyEdits, reviewHouse } from "../efficiency/review.js";
+import { lookUpLot } from "../site/lookup.js";
 import { FINE_GRID_FT, placePoint, projectOntoWall, snapAngleNear, snapToGrid, snapTranslation } from "../build/snap.js";
 import { tidyHouse, wallsTouchingRoom } from "../build/tidy.js";
 import {
@@ -202,7 +203,56 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   let snapOn = false;
   // Alignment snapping: dragged corners click onto other things' edges and sizes. On unless turned off.
   // Improve tool: which suggestions are shown on the plan, and which were set aside.
-  const improveUi = { shown: new Set(), dismissed: new Set(), open: null, showDismissed: false };
+  const improveUi = { shown: new Set(), dismissed: new Set(), open: null, showDismissed: false, lotQuery: "", lotBusy: false, lotNote: "" };
+
+  /** Find the lot by parcel number or address and make it the plan's site. */
+  function findLot(text) {
+    if (improveUi.lotBusy) return;
+    improveUi.lotQuery = text;
+    improveUi.lotBusy = true;
+    improveUi.lotNote = "Looking up the lot…";
+    optionsKey = "";
+    publish();
+    lookUpLot(text)
+      .then((site) => {
+        const next = cloneHouse(house);
+        const keep = house.site && !house.site.sample ? house.site : null;
+        next.site = { ...site, well: keep?.well || null, septic: keep?.septic || null };
+        commit(next, house, "finding the lot");
+        improveUi.lotNote = `Found ${site.label}. ${site.terrain?.grid ? "Ground heights from USGS." : "Ground heights weren't found."} Confirm it against the county map.`;
+        announce(`Lot set: ${site.label}.`);
+        fetchClimate(true);
+      })
+      .catch((error) => {
+        improveUi.lotNote = error?.message || "The lot couldn't be found.";
+      })
+      .finally(() => {
+        improveUi.lotBusy = false;
+        optionsKey = "";
+        publish();
+      });
+  }
+
+  function lotFinderHtml() {
+    const site = house.site;
+    const real = site?.parcel?.ring && !site.sample;
+    return `<div class="lot-finder">
+      <p class="fine">${real ? `Lot: <strong>${escapeHtml(site.label || "your parcel")}</strong>${site.parcel.parcelId ? ` (parcel ${escapeHtml(site.parcel.parcelId)})` : ""}.` : "No real lot yet: the sample lot is a 5 acre rectangle. Find yours to design for its sun, slope, and setbacks."}</p>
+      <form class="lot-form" data-lot-form>
+        <input type="text" name="lot" placeholder="Jefferson County parcel number or street address" value="${escapeAttr(improveUi.lotQuery)}" aria-label="Parcel number or address" ${improveUi.lotBusy ? "disabled" : ""}>
+        <button type="submit" class="chip" ${improveUi.lotBusy ? "disabled" : ""}>${real ? "Change lot" : "Find lot"}</button>
+      </form>
+      ${improveUi.lotNote ? `<p class="fine">${escapeHtml(improveUi.lotNote)}</p>` : ""}
+    </div>`;
+  }
+
+  function wireLotFinder(box) {
+    box.querySelector("[data-lot-form]")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = event.currentTarget.querySelector("input[name=lot]")?.value || "";
+      findLot(value);
+    });
+  }
   const reviewCache = new WeakMap();
   let previewShown = null;
   function reviewFor(doc) {
@@ -3726,10 +3776,10 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const pipeRates = plumbingLabor(house);
     const ghostCount = (house.electrical?.devices || []).filter((item) => item.ghost).length;
     const fixtureGhosts = (house.plumbing?.fixtures || []).filter((item) => item.ghost).length;
-    const key = `${mode}|${tool}|${selection?.type || ""}|${selection?.id || ""}|${catalogId}|${roomShape}|${wallRatio}|${figureKind}|${guidesOn}|${deviceKind}|${pumpSupply}|${rates.perDevice}|${rates.panel}|${rates.perFoot}|${ghostCount}|${fixtureKind}|${fixtureGhosts}|${pipeRates.perFixture}|${house.plumbing?.supplyMethod || "manifold"}|${siteKind}|${siteGhosts.map((item) => item.kind).join(",")}|${house.site?.well?.kind || ""}|${house.site?.septic?.kind || ""}|${suggestNote}|${panelGhost ? "panel" : ""}|${suggestKind || ""}|${templateId}|${templateTurns}|${furnishKind}|${columnSize}|${columnShape}|${columnRow}|${columnSpacing}|${roofBuilding}|${tool === "solar" || tool === "roof" ? `${houseStamp(house)}|${JSON.stringify(solarUi)}|${getViewState().phase}|${getViewState().layers?.future}` : ""}`;
+    const key = `${tool === "site" ? `${improveUi.lotBusy}|${improveUi.lotNote}|${house.site?.label || ""}|` : ""}${mode}|${tool}|${selection?.type || ""}|${selection?.id || ""}|${catalogId}|${roomShape}|${wallRatio}|${figureKind}|${guidesOn}|${deviceKind}|${pumpSupply}|${rates.perDevice}|${rates.panel}|${rates.perFoot}|${ghostCount}|${fixtureKind}|${fixtureGhosts}|${pipeRates.perFixture}|${house.plumbing?.supplyMethod || "manifold"}|${siteKind}|${siteGhosts.map((item) => item.kind).join(",")}|${house.site?.well?.kind || ""}|${house.site?.septic?.kind || ""}|${suggestNote}|${panelGhost ? "panel" : ""}|${suggestKind || ""}|${templateId}|${templateTurns}|${furnishKind}|${columnSize}|${columnShape}|${columnRow}|${columnSpacing}|${roofBuilding}|${tool === "solar" || tool === "roof" ? `${houseStamp(house)}|${JSON.stringify(solarUi)}|${getViewState().phase}|${getViewState().layers?.future}` : ""}`;
     syncReviewPreview();
     if (tool === "improve") {
-      const improveKey = `improve|${houseStamp(house)}|${[...improveUi.shown].join(",")}|${[...improveUi.dismissed].join(",")}|${improveUi.open}|${improveUi.showDismissed}|${getViewState().phase}|${getViewState().layers?.future}`;
+      const improveKey = `improve|${houseStamp(house)}|${[...improveUi.shown].join(",")}|${[...improveUi.dismissed].join(",")}|${improveUi.open}|${improveUi.showDismissed}|${improveUi.lotBusy}|${improveUi.lotNote}|${getViewState().phase}|${getViewState().layers?.future}`;
       if (improveKey === optionsKey && box.childElementCount) return;
       optionsKey = improveKey;
       paintImproveOptions(box);
@@ -3769,7 +3819,8 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       return;
     }
     if (tool === "site") {
-      box.innerHTML = siteOptionsHtml(siteKind, siteGhosts);
+      box.innerHTML = `${siteOptionsHtml(siteKind, siteGhosts)}<section class="opt-section"><p class="opt-label">Your lot</p>${lotFinderHtml()}</section>`;
+      wireLotFinder(box);
       box.querySelectorAll("[data-site]").forEach((button) => {
         button.addEventListener("click", () => {
           siteKind = button.dataset.site;
@@ -5016,7 +5067,12 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     box.innerHTML = `<div class="solar-panel improve-panel">
       <section class="solar-sec">
         <p class="opt-label">Improve: ${live.length ? `${live.length} suggested edit${live.length === 1 ? "" : "s"}` : "nothing left to suggest"}</p>
-        <p class="fine">After Amory Lovins' house in Snowmass (no furnace at 7,100 ft: R-40 walls, an R-60+ roof, super windows, sun stored in mass) and the passive-house practice that grew from it. Show a change to see it on the plan and in 3D; turn it off to see your version again. Nothing changes until you accept.</p>
+        <p class="fine">Draw the rooms and the way you want to live; these suggestions reshape it toward the simplest, cheapest, most efficient house that stays close to what you drew (same rooms, same neighbors), using natural materials only. After Amory Lovins' house in Snowmass (no furnace at 7,100 ft) and passive-house practice. Show a change to see it on the plan and in 3D; turn it off to see your version again. Nothing changes until you accept.</p>
+        ${review.shape ? `<p class="fine improve-shape">Your shape: ${Math.round(review.shape.floor).toLocaleString()} sq ft heated, ${Math.round(review.shape.perimeter)} ft of outside wall (${review.shape.per100.toFixed(1)} ft per 100 sq ft; a plain rectangle of the same floor and proportions needs about ${Math.round(review.shape.rectPerimeter)} ft), ${review.shape.corners} outside corners, ${Math.round(review.shape.volume).toLocaleString()} cu ft of outside wall material.</p>` : ""}
+      </section>
+      <section class="solar-sec">
+        <p class="opt-label">The land</p>
+        ${lotFinderHtml()}
         ${review.place ? "" : `<p class="fine">Set a place in the Solar tool for the sun suggestions (eaves, glass, mass, facing) and yearly numbers.</p>`}
         ${review.place && !review.hdd ? `<p class="fine">Yearly numbers need the climate: open the Solar tool once to look it up.</p>` : ""}
         ${live.length ? `<div class="improve-actions">
@@ -5078,6 +5134,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       improveUi.showDismissed = !improveUi.showDismissed;
       repaint();
     });
+    wireLotFinder(box);
   }
 
   function paintSolarOptions(box) {

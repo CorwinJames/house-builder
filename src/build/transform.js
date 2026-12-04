@@ -245,29 +245,43 @@ export function flipSelection(house, set, axis, options = {}) {
  */
 export function scaleSelection(house, set, k, anchor = null, options = {}) {
   if (!(k > 0) || Math.abs(k - 1) < 1e-9) return { house, detached: 0 };
+  return stretchSelection(house, set, k, k, anchor, options);
+}
+
+/**
+ * Stretch the selection by `kx` east-west and `ky` north-south about
+ * `anchor` (its middle by default). Like scaleSelection, real-size things
+ * keep their size: doors and windows keep their place along the wall in
+ * proportion, wall thickness and height stay. Pictures stretch.
+ */
+export function stretchSelection(house, set, kx, ky, anchor = null, options = {}) {
+  if (!(kx > 0) || !(ky > 0) || (Math.abs(kx - 1) < 1e-9 && Math.abs(ky - 1) < 1e-9)) return { house, detached: 0 };
   const box = selectionBounds(house, set);
   const pivot = anchor || (box ? { x: box.cx, y: box.cy } : { x: 0, y: 0 });
-  const result = mapSelection(house, set, (p) => ({ x: pivot.x + (p.x - pivot.x) * k, y: pivot.y + (p.y - pivot.y) * k }), options);
+  const before = new Map((house.walls || []).filter((wall) => set.walls.has(wall.id)).map((wall) => [wall.id, wallLength(wall)]));
+  const result = mapSelection(house, set, (p) => ({ x: pivot.x + (p.x - pivot.x) * kx, y: pivot.y + (p.y - pivot.y) * ky }), options);
   const next = result.house;
+  const ratio = (wall) => (before.get(wall.id) ? wallLength(wall) / before.get(wall.id) : 1);
   for (const opening of next.openings || []) {
     if (!set.walls.has(opening.wallId)) continue;
     const wall = next.walls.find((item) => item.id === opening.wallId);
     if (!wall) continue;
     const length = wallLength(wall);
-    const center = (opening.offset + opening.width / 2) * k;
+    const center = (opening.offset + opening.width / 2) * ratio(wall);
     opening.offset = clean(Math.max(0.5, Math.min(length - opening.width - 0.5, center - opening.width / 2)));
   }
   for (const list of [next.electrical?.devices || [], next.plumbing?.fixtures || []]) {
     for (const item of list) {
       if (!item.wallId || !set.walls.has(item.wallId) || !Number.isFinite(item.offset)) continue;
-      item.offset = clean(item.offset * k);
+      const wall = next.walls.find((entry) => entry.id === item.wallId);
+      if (wall) item.offset = clean(item.offset * ratio(wall));
     }
   }
   const pictures = new Set(set.pieces.filter((piece) => piece.type === "image").map((piece) => piece.id));
   for (const item of next.images || []) {
     if (!pictures.has(item.id)) continue;
-    item.width = clean(item.width * k);
-    item.height = clean(item.height * k);
+    item.width = clean(item.width * kx);
+    item.height = clean(item.height * ky);
   }
   return result;
 }

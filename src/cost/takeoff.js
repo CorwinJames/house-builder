@@ -149,6 +149,7 @@ export function takeoff(house, options = {}) {
   let earth = 0;
   let brick = 0;
   let screens = 0;
+  let clay = 0;
 
   for (const wall of walls) {
     if (!wallServesHeated(house, wall)) continue;
@@ -161,6 +162,7 @@ export function takeoff(house, options = {}) {
     plasterVolume += plaster.volume;
     earth += layerVolume(wall, wallOpenings, "earth infill");
     brick += layerVolume(wall, wallOpenings, "brick");
+    clay += 2 * layerVolume(wall, wallOpenings, "clay plaster");
     if (layerThickness(wall, "paper screen")) screens += wallLength(wall) * (wall.height || 0);
     const frame = framingFeet(wall, wallOpenings);
     if (frame.feet > 0 && frame.member) {
@@ -277,9 +279,9 @@ export function takeoff(house, options = {}) {
   add({ id: "folding-glass-wall", category: "openings", quantity: Math.round(foldingFeet * 100) / 100, unit: "linear foot", kind: "material", basis: "Folding glass walls, by width. Priced per foot once a bid or published system price is in." });
   add({ id: "window-unit", category: "openings", quantity: windows, unit: "each", kind: "material", basis: "One line per window opening." });
 
-  const floors = { wood: 0, tile: 0, stone: 0, concrete: 0 };
+  const floors = { wood: 0, tile: 0, stone: 0, concrete: 0, earth: 0 };
   if (separatesSite(house)) {
-    const byFinish = { wood: [], tile: [], stone: [], concrete: [] };
+    const byFinish = { wood: [], tile: [], stone: [], concrete: [], earth: [] };
     for (const room of rooms) {
       if (!countsAsHeated(room) || !byFinish[room.finish]) continue;
       byFinish[room.finish].push(room.polygon);
@@ -296,6 +298,8 @@ export function takeoff(house, options = {}) {
   add({ id: "tile", category: "finishes", quantity: round(floors.tile), unit: "square foot", kind: "material", diy: true, basis: "Tile-finish rooms, shoelace area." });
   add({ id: "stone-floor", category: "finishes", quantity: round(floors.stone), unit: "square foot", kind: "material", basis: "Stone-finish rooms." });
   add({ id: "concrete-floor", category: "finishes", quantity: round(floors.concrete), unit: "square foot", kind: "material", basis: "Concrete-finish rooms." });
+  add({ id: "earth-floor", category: "finishes", quantity: round(floors.earth), unit: "square foot", kind: "material", diy: true, basis: "Earthen-floor rooms, shoelace area." });
+  add({ id: "clay-plaster", category: "finishes", quantity: round(clay), unit: "cubic foot", kind: "material", diy: true, basis: "Clay plaster layers of natural partitions, both faces, after openings. No waste factor." });
   add({ id: "paint", category: "finishes", quantity: round(paintArea), unit: "square foot", kind: "material", diy: true, basis: "One face of exterior walls and both faces of partitions, minus openings." });
 
   add(laborRow("paint", paintArea, options.rates));

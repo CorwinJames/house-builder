@@ -19,7 +19,10 @@ import { openingFits } from "../build/openings.js";
 import { assemblyById } from "../build/catalog.js";
 import { makeSkylight, refreshSkylight } from "../build/skylights.js";
 import { roofAt } from "../build/roofShape.js";
-import { rotateSelection, selectionSet } from "../build/transform.js";
+import { rotateSelection, selectionSet, stretchSelection } from "../build/transform.js";
+import { pruneJoins } from "../build/clips.js";
+import { groundSlope } from "../site/lookup.js";
+import { buildableRing } from "../site/design.js";
 import { fixtureFromClick, fixtureSpec } from "../plumbing/design.js";
 import { designPlace, eaveRangeFor, houseSolar, sideOf, wallFacing, climateClass } from "../sun/passive.js";
 import { currentEaves, sunSideKey } from "../ui/solarPanel.js";
@@ -44,6 +47,17 @@ export const REVIEW_SOURCES = {
   klein: { name: "Gary Klein: time-to-tap and volume-until-hot (about 2 x the pipe volume comes out before hot water)", url: "https://phius.org/sites/default/files/2022-06/Gary%20Klein%20-%20Why%20Your%20Shower%20Feels%20Wimpy%20v2a.pdf" },
   pexVolume: { name: "GreenBuildingAdvisor: 50 ft of 1/2 in. PEX holds 0.52 gallons", url: "https://greenbuildingadvisor.com/question/plumbing-home-run-remote-manifold-or-other-design" },
   corePlumbing: { name: "PNNL Building America: core and manifold plumbing", url: "https://basc.pnnl.gov/resource-guides/core-and-manifold-plumbing" },
+  lovinsGuide: { name: "RMI: Lovins home visitor's guide (2007): 8,700 °F-days, ~99% passive solar heat, R-40 walls, R-60 to R-80 roof, ~1 million lb of mass, north wall bermed", url: "https://rmi.org/app/uploads/2017/04/Locations_LovinsHome_Visitors_Guide_2007-1.pdf" },
+  lovins10xE: { name: "RMI: Lovins GreenHome 1.0, Factor Ten Engineering case study (2010): extra insulation and windows paid for by leaving out the furnace and ducts", url: "https://rmi.org/app/uploads/2017/05/RMI_Document_Repository_Public-Reprts_2010-15_LovinsGreenHomeCase.pdf" },
+  earthFloor: { name: "Resilience.org: Earthen floors — heat capacity similar to concrete, a natural thermal battery in front of south glass", url: "https://www.resilience.org/stories/2015-06-01/earthern-floors-why-how-and-where/" },
+  compact: { name: "Virginia Tech Extension: what the shape of a house has to do with energy (compact shapes have less skin and use less material)", url: "https://pubs.ext.vt.edu/2901/2901-9013.html" },
+  formFactor: { name: "NHBC Foundation: The challenge of shape and form (simple compact plans lose less heat and can cost less to build)", url: "https://www.nhbc.co.uk/binaries/content/assets/nhbc/foundation/the-challenge-of-shape-and-form.pdf" },
+  elongate: { name: "UFGS 3-440-03 passive solar criteria: elongate east-west, aspect ratio at least 5/3", url: "https://ufgscriteria.tpub.com/3_440_03/3_440_030038.htm" },
+  gbaPassive: { name: "GreenBuildingAdvisor: cost-effective passive solar design (stretch east-west, after a tight, well-insulated envelope)", url: "https://greenbuildingadvisor.com/article/cost-effective-passive-solar-design" },
+  twoFoot: { name: "U.S. DOE Energy Saver: advanced house framing — design on two-foot modules to cut waste and labor", url: "https://www.energy.gov/energysaver/advanced-house-framing" },
+  clayPlaster: { name: "Endeavour Centre materials encyclopedia: clay and earthen plaster, used over natural walls or wooden lath", url: "https://endeavourcentre.org/resources-for-building-green/free-encyclopedia-of-sustainable-building-materials/cladding/12759-2/" },
+  dnrParcels: { name: "WA DNR statewide parcels (the lot outline)", url: "https://gis.dnr.wa.gov/site2/rest/services/Public_Forest_Practices/WADNR_PUBLIC_OCIO_Parcels/MapServer/0" },
+  usgsElevation: { name: "USGS 3DEP Elevation Point Query Service (ground heights)", url: "https://epqs.nationalmap.gov/v1/json" },
   darcy: { name: "Darcy–Weisbach equation: at a set flow, friction loss grows as length / diameter^5", url: "https://en.wikipedia.org/wiki/Darcy%E2%80%93Weisbach_equation" },
 };
 
@@ -52,7 +66,10 @@ const R_RAMMED_PER_INCH = 0.25;
 const HEMP_R_PER_INCH = 2;
 const PEX_HALF_GAL_PER_FT = 0.52 / 50;
 const SHOWER_GPM = 2;
-const MASS_LB_PER_SQFT_4IN = 48; // 4 in. of concrete at about 145 lb per cubic foot
+// Natural materials only (Sophie's rule): earth, stone, wood, hemp, straw, clay, lime, fired clay, glass,
+// and a little cement for footings or stabilized rammed earth. No concrete floors, gypsum board, or foam.
+const HEAVY_FLOORS = new Set(["earth", "stone", "tile", "concrete"]);
+const CLAY_PARTITION = "clay-plaster-partition";
 
 const ft = (n) => formatFeetFine(n).construction;
 const round = (n, d = 0) => {
@@ -107,8 +124,12 @@ export function reviewHouse(house, { full = true, visible = () => true } = {}) {
   const hdd = Number(house?.solar?.climate?.hdd65);
   const ctx = { house, full, visible, place, hdd: Number.isFinite(hdd) ? hdd : null };
   const edits = [
+    longAxisEdit(ctx),
+    stretchEdit(ctx),
+    jogEdit(ctx),
     wallsEdit(ctx, "hempcrete-exterior", "walls-r40"),
     wallsEdit(ctx, "rammed-earth-exterior", "rammed-inside"),
+    moduleEdit(ctx),
     ceilingEdit(ctx),
     eaveEdit(ctx),
     southGlassEdit(ctx),
@@ -116,9 +137,11 @@ export function reviewHouse(house, { full = true, visible = () => true } = {}) {
     skylightEdit(ctx),
     heaterEdit(ctx),
     turnEdit(ctx),
+    naturalPartitionEdit(ctx),
+    naturalFloorEdit(ctx),
   ].filter(Boolean);
-  const notes = [airNote(ctx), windowNote(ctx), pipeNote(ctx), deepRoomNote(ctx)].filter(Boolean);
-  return { edits, notes, place, hdd: ctx.hdd };
+  const notes = [landNote(ctx), bermNote(ctx), airNote(ctx), windowNote(ctx), pipeNote(ctx), deepRoomNote(ctx), shaftNote(ctx), foundationNote(ctx)].filter(Boolean);
+  return { edits, notes, place, hdd: ctx.hdd, shape: shapeReport(house, ctx), lot: lotReport(house) };
 }
 
 /** Apply edits in order to a copy of the house. */
@@ -345,26 +368,25 @@ function massEdit(ctx) {
       if (touchesRoom(info.wall, room, openingPoint(info.wall, info.opening))) sunny.set(room.id, (sunny.get(room.id) || 0) + info.opening.width * info.glass.height);
     }
   }
-  const rooms = heatedRooms(ctx.house, ctx.visible).filter((room) => sunny.has(room.id) && room.finish !== "concrete" && room.finish !== "stone" && room.finish !== "tile");
+  const rooms = heatedRooms(ctx.house, ctx.visible).filter((room) => sunny.has(room.id) && !HEAVY_FLOORS.has(room.finish));
   if (!rooms.length) return null;
   const glass = rooms.reduce((sum, room) => sum + sunny.get(room.id), 0);
   const floor = rooms.reduce((sum, room) => sum + Math.abs(polygonArea(room.polygon)), 0);
   const ids = new Set(rooms.map((room) => room.id));
   return {
     id: "mass-floors",
-    title: "Give the sunny rooms a heavy floor to store the heat",
-    summary: `${rooms.map((room) => room.name).join(", ")}: ${rooms[0].finish || "wood"} → concrete.`,
-    why: "Lovins stores the day's sun in hundreds of tons of slab, soil, and stone, so the house coasts through cloudy weeks and feels warm from every surface. A wood floor in a sunny room lets the heat bounce straight back into the air and overheat; a slab soaks it up and gives it back at night.",
+    title: "Give the sunny rooms an earthen floor to store the heat",
+    summary: `${rooms.map((room) => room.name).join(", ")}: ${rooms[0].finish || "wood"} → earthen floor.`,
+    why: "Lovins stores the day's sun in about a million pounds of masonry, slab, and earth, so the house coasts through cloudy weeks. His slab is concrete; an earthen (poured adobe) floor does the same job from natural clay, sand, and straw, and stores heat about as well as concrete. A wood floor in a sunny room gives the heat straight back to the air and overheats; a heavy floor soaks it up and gives it back at night.",
     math: [
-      `Sun-side glass in these rooms: ${fmt(glass)} sq ft. Rule of thumb: 150 lb of masonry per sq ft of glass = ${fmt(glass * 150)} lb.`,
-      `A 4 in. slab weighs about ${MASS_LB_PER_SQFT_4IN} lb per sq ft, so ${fmt(floor)} sq ft of floor ≈ ${fmt(floor * MASS_LB_PER_SQFT_4IN)} lb (${floor * MASS_LB_PER_SQFT_4IN >= glass * 150 ? "enough" : "short; add a mass wall"}).`,
-      "Each sq ft of 4 in. masonry stores about 9 Btu for every °F it warms.",
+      `Sun-side glass in these rooms: ${fmt(glass)} sq ft. Rule of thumb: 150 lb of masonry per sq ft of glass = ${fmt(glass * 150)} lb of mass.`,
+      `Earthen floor in these rooms: ${fmt(floor)} sq ft. Fired tile or stone on top also count as mass.`,
     ],
-    sources: ["massRule", "lovinsAps"],
+    sources: ["massRule", "earthFloor", "lovinsGuide"],
     targets: { rooms: [...ids] },
     apply(house) {
       const next = cloneHouse(house);
-      next.rooms = next.rooms.map((room) => (ids.has(room.id) ? { ...room, finish: "concrete" } : room));
+      next.rooms = next.rooms.map((room) => (ids.has(room.id) ? { ...room, finish: "earth" } : room));
       return next;
     },
   };
@@ -584,5 +606,435 @@ function deepRoomNote(ctx) {
     why: "A side window lights a room to about 2.5 times the height of its top. Past that, the back of the room needs a skylight, a light tube, a window on another side, or a higher window.",
     math: deep,
     sources: ["daylight"],
+  };
+}
+
+// ---------------------------------------------------------------- shape (keeps the rooms and who they touch)
+
+function exteriorWalls(house, ctx) {
+  return (house.walls || []).filter((wall) => ctx.visible(wall.phase) && wallFacing(house, wall, ctx.full).exterior);
+}
+
+function boxOf(walls, outer) {
+  if (!walls.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const wall of walls) {
+    const t = outer ? (Number(wall.thickness) || 0) / 2 : 0;
+    for (const p of [wall.start, wall.end]) {
+      minX = Math.min(minX, p.x - t); maxX = Math.max(maxX, p.x + t);
+      minY = Math.min(minY, p.y - t); maxY = Math.max(maxY, p.y + t);
+    }
+  }
+  return { minX, minY, maxX, maxY, w: maxX - minX, d: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+}
+
+function segDist(p, wall) {
+  const a = wall.start;
+  const b = wall.end;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+/** Does this end of `a` meet wall `b` (at b's centerline, face, or end)? Walls here butt into each other. */
+function meets(p, b) {
+  return segDist(p, b) <= (Number(b.thickness) || 1) / 2 + 0.1;
+}
+
+function parallel(a, b) {
+  const da = Math.atan2(a.end.y - a.start.y, a.end.x - a.start.x);
+  const db = Math.atan2(b.end.y - b.start.y, b.end.x - b.start.x);
+  return Math.abs(Math.sin(da - db)) < 0.05;
+}
+
+function cornerCount(walls) {
+  let corners = 0;
+  for (let i = 0; i < walls.length; i += 1) {
+    for (let j = i + 1; j < walls.length; j += 1) {
+      const a = walls[i];
+      const b = walls[j];
+      if (parallel(a, b)) continue;
+      const endOn = (x, y) => [x.start, x.end].some((p) => meets(p, y) && Math.min(Math.hypot(p.x - y.start.x, p.y - y.start.y), Math.hypot(p.x - y.end.x, p.y - y.end.y)) <= (Number(y.thickness) || 1) + 0.2);
+      if (endOn(a, b) || endOn(b, a)) corners += 1;
+    }
+  }
+  return corners;
+}
+
+/** Floor, outside wall, corners, and material for the shape as drawn. */
+export function shapeReport(house, ctx) {
+  const walls = exteriorWalls(house, ctx);
+  const rooms = heatedRooms(house, ctx.visible);
+  if (!walls.length || !rooms.length) return null;
+  const floor = rooms.reduce((sum, room) => sum + Math.abs(polygonArea(room.polygon)), 0);
+  const perimeter = walls.reduce((sum, wall) => sum + wallLength(wall), 0);
+  const volume = walls.reduce((sum, wall) => sum + netWallArea(house, wall) * (Number(wall.thickness) || 0), 0);
+  const box = boxOf(walls, true);
+  const aspect = box.w / (box.d || 1);
+  const rect = 2 * (Math.sqrt(floor * aspect) + Math.sqrt(floor / aspect));
+  return { floor, perimeter, volume, corners: cornerCount(walls), box, aspect, rectPerimeter: rect, per100: (perimeter / floor) * 100 };
+}
+
+function shapeLine(before, after) {
+  if (!before || !after) return null;
+  const d = (a, b, unit) => `${fmt(a)} → ${fmt(b)} ${unit}`;
+  return `Outside wall ${d(before.perimeter, after.perimeter, "ft")}; wall material ${d(before.volume, after.volume, "cu ft")}; corners ${before.corners} → ${after.corners}; heated floor ${d(before.floor, after.floor, "sq ft")}.`;
+}
+
+function everything(house) {
+  const picks = [
+    ...(house.walls || []).map((w) => ({ type: "wall", id: w.id })),
+    ...(house.rooms || []).map((r) => ({ type: "room", id: r.id })),
+    ...(house.columns || []).map((c) => ({ type: "column", id: c.id })),
+  ];
+  return selectionSet(house, picks);
+}
+
+function glassBySide(house, ctx) {
+  const out = { north: 0, east: 0, south: 0, west: 0 };
+  for (const o of house.openings || []) {
+    if (o.type !== "window" && o.style !== "folding" && o.style !== "sliding") continue;
+    const wall = (house.walls || []).find((w) => w.id === o.wallId);
+    if (!wall || !ctx.visible(wall.phase)) continue;
+    const facing = wallFacing(house, wall, ctx.full);
+    if (!facing.exterior) continue;
+    const az = ((facing.azimuth % 360) + 360) % 360;
+    const side = az < 45 || az >= 315 ? "north" : az < 135 ? "east" : az < 225 ? "south" : "west";
+    out[side] += o.width * (o.height || 0);
+  }
+  return out;
+}
+
+/** A house drawn long north-south: a quarter turn puts the long side to the sun, rooms unchanged. */
+function longAxisEdit(ctx) {
+  if (!ctx.place) return null;
+  const shape = shapeReport(ctx.house, ctx);
+  if (!shape || shape.aspect >= 0.8) return null;
+  const glass = glassBySide(ctx.house, ctx);
+  const sunSide = ctx.place.lat >= 0 ? "south" : "north";
+  // Counter-clockwise 90°: west faces south. Clockwise: east faces south (northern hemisphere).
+  const ccw = ctx.place.lat >= 0 ? glass.west >= glass.east : glass.east >= glass.west;
+  const turn = ccw ? 90 : -90;
+  const goes = ccw ? (ctx.place.lat >= 0 ? "west" : "east") : (ctx.place.lat >= 0 ? "east" : "west");
+  return {
+    id: "long-east-west",
+    title: `Turn the house a quarter turn so its long side faces ${sunSide}`,
+    summary: `It is ${ft(shape.box.d)} north-south but only ${ft(shape.box.w)} east-west. Every room stays the same; the ${goes} side (the one with more glass) ends up facing ${sunSide}.`,
+    why: "A house long north-south shows its narrow end to the low winter sun and its long sides to the hot low morning and evening summer sun. Passive solar houses are stretched east-west so the long side catches winter sun. Lovins oriented his whole house and greenhouse to the south.",
+    math: [
+      `Now: ${ft(shape.box.w)} east-west × ${ft(shape.box.d)} north-south (${shape.aspect.toFixed(2)} : 1). After: ${(1 / shape.aspect).toFixed(2)} : 1.`,
+      `Glass by side now: north ${fmt(glass.north)}, east ${fmt(glass.east)}, south ${fmt(glass.south)}, west ${fmt(glass.west)} sq ft.`,
+      "Nothing is rebuilt: same rooms, walls, and doors, just turned. The walls' outside materials stay as drawn.",
+    ],
+    sources: ["elongate", "gbaPassive", "lovinsGuide"],
+    targets: { walls: exteriorWalls(ctx.house, ctx).map((w) => w.id) },
+    apply(house) {
+      return rotateSelection(house, everything(house), turn, null, { detach: false }).house;
+    },
+  };
+}
+
+/** A nearly square house: stretch it east-west to about 1.5 : 1, same floor, same rooms. */
+function stretchEdit(ctx) {
+  if (!ctx.place) return null;
+  const shape = shapeReport(ctx.house, ctx);
+  if (!shape || shape.aspect < 0.8 || shape.aspect >= 1.3) return null;
+  const k = Math.sqrt(1.5 / shape.aspect);
+  const after = shapeReport(stretchHouse(ctx.house, ctx, k), ctx);
+  return {
+    id: "stretch-east-west",
+    title: "Stretch the house east-west (about 1.5 : 1), keeping every room",
+    summary: `${ft(shape.box.w)} × ${ft(shape.box.d)} → about ${ft(shape.box.w * k)} × ${ft(shape.box.d / k)}. Each room gets longer east-west and shallower north-south; the same rooms touch.`,
+    why: "Passive solar guides stretch the house east-west so more of it faces the winter sun and the narrow ends face the summer morning and evening sun. It's a trade: a square is the most compact shape, so stretching adds a little outside wall. In a cloudy winter climate a tight, thick envelope matters more than shape, so judge this one by the numbers below.",
+    math: [
+      `Aspect now ${shape.aspect.toFixed(2)} : 1; guides ask for 1.5 to 1.7 : 1.`,
+      shapeLine(shape, after),
+      `Sun-side wall: ${ft(shape.box.w)} → ${ft(shape.box.w * k)}.`,
+    ].filter(Boolean),
+    sources: ["elongate", "gbaPassive", "compact"],
+    targets: { walls: exteriorWalls(ctx.house, ctx).map((w) => w.id) },
+    apply(house) {
+      return stretchHouse(house, ctx, k);
+    },
+  };
+}
+
+function stretchHouse(house, ctx, kx, ky = 1 / kx, anchor = null) {
+  const walls = exteriorWalls(house, ctx);
+  const box = boxOf(walls, false);
+  const at = anchor ? anchor(box) : (box ? { x: box.cx, y: box.cy } : null);
+  const out = stretchSelection(house, everything(house), kx, ky, at, { detach: false }).house;
+  return syncRooms(out);
+}
+
+/** Round the outside size to whole 2 ft steps (DOE advanced framing), stretching at most a foot each way. */
+function moduleEdit(ctx) {
+  const walls = exteriorWalls(ctx.house, ctx);
+  const outer = boxOf(walls, true);
+  const inner = boxOf(walls, false);
+  if (!outer || !inner?.w || !inner?.d) return null;
+  const W2 = Math.round(outer.w / 2) * 2;
+  const D2 = Math.round(outer.d / 2) * 2;
+  if (Math.abs(W2 - outer.w) < 0.05 && Math.abs(D2 - outer.d) < 0.05) return null;
+  const kx = (W2 - (outer.w - inner.w)) / inner.w;
+  const ky = (D2 - (outer.d - inner.d)) / inner.d;
+  const shape = shapeReport(ctx.house, ctx);
+  const sw = (box) => ({ x: box.minX, y: box.minY });
+  const after = shapeReport(stretchHouse(ctx.house, ctx, kx, ky, sw), ctx);
+  return {
+    id: "two-foot-module",
+    title: "Round the outside size to whole 2 ft steps",
+    summary: `Outside ${ft(outer.w)} × ${ft(outer.d)} → ${W2} ft × ${D2} ft. Rooms keep their order and neighbors; each grows or shrinks a few inches.`,
+    why: "Framing lumber, roof rafters at 24 in., and 4 x 8 ft boards all come in 2 ft steps. A house whose length and width land on 2 ft steps cuts fewer pieces and wastes less, which saves material and labor.",
+    math: [
+      `East-west ${ft(outer.w)} → ${W2} ft (${W2 >= outer.w ? "+" : "−"}${ft(Math.abs(W2 - outer.w))}); north-south ${ft(outer.d)} → ${D2} ft (${D2 >= outer.d ? "+" : "−"}${ft(Math.abs(D2 - outer.d))}).`,
+      shapeLine(shape, after),
+      "The southwest corner stays put.",
+    ].filter(Boolean),
+    sources: ["twoFoot"],
+    targets: { walls: walls.map((w) => w.id) },
+    apply(house) {
+      const ow = boxOf(exteriorWalls(house, ctx), true);
+      const iw = boxOf(exteriorWalls(house, ctx), false);
+      if (!ow || !iw) return house;
+      const W = Math.round(ow.w / 2) * 2;
+      const D = Math.round(ow.d / 2) * 2;
+      return stretchHouse(house, ctx, (W - (ow.w - iw.w)) / iw.w, (D - (ow.d - iw.d)) / iw.d, sw);
+    },
+  };
+}
+
+const JOG_MAX = 4;
+const near = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
+
+function axisOf(wall) {
+  if (near(wall.start.y, wall.end.y, 0.01)) return "x";
+  if (near(wall.start.x, wall.end.x, 0.01)) return "y";
+  return null;
+}
+
+/**
+ * Small steps in the outside wall (up to 4 ft): two parallel outside walls
+ * facing the same way, on lines up to 4 ft apart, whose ends meet at the step.
+ */
+function findJogs(house, ctx) {
+  const walls = exteriorWalls(house, ctx).filter((w) => axisOf(w));
+  const jogs = [];
+  const seen = new Set();
+  const along = (p, axis) => (axis === "x" ? p.x : p.y);
+  const line = (w, axis) => (axis === "x" ? w.start.y : w.start.x);
+  for (let i = 0; i < walls.length; i += 1) {
+    for (let j = i + 1; j < walls.length; j += 1) {
+      const w = walls[i];
+      const n = walls[j];
+      const axis = axisOf(w);
+      if (axisOf(n) !== axis) continue;
+      const depth = Math.abs(line(w, axis) - line(n, axis));
+      if (depth < 0.3 || depth > JOG_MAX) continue;
+      const fw = wallFacing(house, w, ctx.full).azimuth;
+      const fn = wallFacing(house, n, ctx.full).azimuth;
+      if (Math.cos(((fw - fn) * Math.PI) / 180) < 0.95) continue;
+      const [w0, w1] = [along(w.start, axis), along(w.end, axis)].sort((a, b) => a - b);
+      const [n0, n1] = [along(n.start, axis), along(n.end, axis)].sort((a, b) => a - b);
+      if (Math.min(w1, n1) - Math.max(w0, n0) > 0.5) continue; // they overlap side by side: not a step
+      const reach = Math.max(Number(w.thickness) || 1, Number(n.thickness) || 1) + 0.2;
+      if (Math.min(Math.abs(w1 - n0), Math.abs(n1 - w0)) > reach) continue; // ends don't meet
+      const [move, keep] = wallLength(w) <= wallLength(n) ? [w, n] : [n, w];
+      const key = [move.id, keep.id].join("|");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      jogs.push({ move: move.id, keep: keep.id, depth, axis });
+    }
+  }
+  return jogs;
+}
+
+/** Slide one wall onto another wall's line; walls teeing into it follow; the short wall left at the step goes. */
+function straighten(house, jog) {
+  const next = cloneHouse(house);
+  const move = next.walls.find((w) => w.id === jog.move);
+  const keep = next.walls.find((w) => w.id === jog.keep);
+  if (!move || !keep) return house;
+  const dx = jog.axis === "y" ? keep.start.x - move.start.x : 0;
+  const dy = jog.axis === "x" ? keep.start.y - move.start.y : 0;
+  if (Math.abs(dx) + Math.abs(dy) < 0.01) return house;
+  const before = { start: { ...move.start }, end: { ...move.end }, thickness: move.thickness };
+  const shifted = [];
+  for (const wall of next.walls) {
+    for (const key of ["start", "end"]) {
+      if (wall === move || meets(wall[key], before)) shifted.push([wall, key]);
+    }
+  }
+  for (const [wall, key] of shifted) wall[key] = { x: Math.round((wall[key].x + dx) * 1e4) / 1e4, y: Math.round((wall[key].y + dy) * 1e4) / 1e4 };
+  // A short cross wall left at the step (no longer than the walls are thick) goes.
+  const stub = Math.max(Number(move.thickness) || 1, Number(keep.thickness) || 1) + 0.1;
+  const gone = new Set(next.walls.filter((w) => w !== move && w !== keep && wallLength(w) <= stub && !parallel(w, move) && [w.start, w.end].some((p) => meets(p, move))).map((w) => w.id));
+  for (const w of next.walls) if (wallLength(w) < 0.05) gone.add(w.id);
+  next.walls = next.walls.filter((w) => !gone.has(w.id));
+  next.openings = (next.openings || []).filter((o) => !gone.has(o.wallId));
+  for (const f of next.plumbing?.fixtures || []) if (f.wallId === move.id) Object.assign(f, { x: f.x + dx, y: f.y + dy });
+  for (const d of next.electrical?.devices || []) if (d.wallId === move.id) Object.assign(d, { x: d.x + dx, y: d.y + dy });
+  pruneJoins(next);
+  return syncRooms(next);
+}
+
+function roomNames(house) {
+  return (house.rooms || []).map((r) => r.name).filter(Boolean).sort().join("|");
+}
+
+function straightenAll(house, ctx, jogs) {
+  let next = house;
+  let done = 0;
+  for (const jog of jogs) {
+    const tried = straighten(next, jog);
+    if (tried === next) continue;
+    // Keep the rooms: a step that merges, loses, or renames rooms is skipped.
+    if (roomNames(tried) !== roomNames(next) || (tried.rooms || []).length !== (next.rooms || []).length) continue;
+    next = tried;
+    done += 1;
+  }
+  return { house: next, done };
+}
+
+function jogEdit(ctx) {
+  const jogs = findJogs(ctx.house, ctx);
+  if (!jogs.length) return null;
+  const { house: after, done } = straightenAll(ctx.house, ctx, jogs);
+  if (!done) return null;
+  const before = shapeReport(ctx.house, ctx);
+  const later = shapeReport(after, ctx);
+  return {
+    id: "straighten-jogs",
+    title: `Line up ${done} small step${done === 1 ? "" : "s"} in the outside wall`,
+    summary: `Steps of ${ft(Math.min(...jogs.map((j) => j.depth)))} to ${ft(Math.max(...jogs.map((j) => j.depth)))} become one straight wall. The shorter wall moves onto the longer one's line; the same rooms touch.`,
+    why: "Every step in the outside wall adds two corners, a short extra wall, more roof edge and flashing, and a place for heat and air to leak. Simple compact outlines lose less heat and use less material, and are simpler to build. Lovins' house is one smooth curved shell for the same reason (smooth outside walls also cut wind losses).",
+    math: [shapeLine(before, later), "Steps deeper than 4 ft are left alone, so the plan stays close to what you drew."].filter(Boolean),
+    sources: ["formFactor", "compact", "lovinsGuide"],
+    targets: { walls: [...new Set(jogs.flatMap((j) => [j.move, j.keep]))] },
+    apply(house) {
+      return straightenAll(house, ctx, findJogs(house, ctx)).house;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- natural materials
+
+function naturalPartitionEdit(ctx) {
+  if (!assemblyById[CLAY_PARTITION]) return null;
+  const walls = (ctx.house.walls || []).filter((w) => w.assemblyId === "interior-partition" && ctx.visible(w.phase));
+  if (!walls.length) return null;
+  const ids = new Set(walls.map((w) => w.id));
+  const length = walls.reduce((sum, w) => sum + wallLength(w), 0);
+  return {
+    id: "natural-partitions",
+    title: "Inside walls: clay plaster on wood lath instead of gypsum board",
+    summary: `${walls.length} inside wall${walls.length === 1 ? "" : "s"} (${fmt(length)} ft) switch to wood studs at 24 in. with lath and clay plaster. Same thickness, nothing moves.`,
+    why: "Gypsum board is a factory product with a paper face. Clay plaster (clay, sand, and straw or hemp fiber) on wooden lath is the natural way inside walls were finished before drywall, needs no paint, and evens out indoor humidity. Studs at 24 in. instead of 16 in. use less wood.",
+    math: [`Inside walls: ${fmt(length)} ft. Clay plaster about 1 1/4 in. each side; the wall stays about 6 in. thick.`, "Clay plaster and lath are both on the materials list as price needed."],
+    sources: ["clayPlaster", "twoFoot"],
+    targets: { walls: [...ids] },
+    apply(house) {
+      const next = cloneHouse(house);
+      next.walls = next.walls.map((w) => (ids.has(w.id) && w.assemblyId === "interior-partition" ? applyAssembly(w, CLAY_PARTITION) : w));
+      return next;
+    },
+  };
+}
+
+function naturalFloorEdit(ctx) {
+  const rooms = (ctx.house.rooms || []).filter((r) => r.finish === "concrete" && ctx.visible(r.phase));
+  if (!rooms.length) return null;
+  const ids = new Set(rooms.map((r) => r.id));
+  return {
+    id: "natural-floors",
+    title: "Earthen floors instead of concrete",
+    summary: `${rooms.map((r) => r.name).join(", ")}: concrete → earthen floor.`,
+    why: "Concrete takes cement, which your rule keeps to footings only. An earthen floor (clay, sand, and straw, tamped and oiled) stores heat about as well and can be made from soil on the site.",
+    math: [`${fmt(rooms.reduce((s, r) => s + Math.abs(polygonArea(r.polygon)), 0))} sq ft of floor.`],
+    sources: ["earthFloor"],
+    targets: { rooms: [...ids] },
+    apply(house) {
+      const next = cloneHouse(house);
+      next.rooms = next.rooms.map((r) => (ids.has(r.id) && r.finish === "concrete" ? { ...r, finish: "earth" } : r));
+      return next;
+    },
+  };
+}
+
+function shaftNote(ctx) {
+  if (!(ctx.house.skylights || []).length) return null;
+  return {
+    id: "natural-shafts",
+    title: "Skylight shafts are drawn with fiberglass, foam board, and drywall",
+    why: "The app builds each skylight shaft to the energy code's usual recipe: batts, 2 in. of foam board, and drywall. None of those are natural. A natural shaft would use wood framing, a natural insulation, and lath with clay plaster; the app can't draw that yet, so the cost list still shows the code recipe.",
+    math: [`Skylights in the plan: ${(ctx.house.skylights || []).length}.`],
+    sources: [],
+  };
+}
+
+function foundationNote(ctx) {
+  if (!heatedRooms(ctx.house, ctx.visible).length) return null;
+  return {
+    id: "natural-foundation",
+    title: "Foundation: keep cement to the footings, insulate the edge",
+    why: "The app doesn't draw the foundation yet. Lovins wrapped his foundation in a 6 ft deep skirt of 4 in. foam so the ground under the house stays warm and becomes part of the heat store. Your rule allows a little cement for footings; the skirt would need a natural insulation that can sit in damp ground, which is a question for the engineer.",
+    math: ["Lovins: 4 in. foam skirt, 6 ft deep (the usual house then: 3 in., 3.5 ft)."],
+    sources: ["lovins10xE"],
+  };
+}
+
+// ---------------------------------------------------------------- the land
+
+export function lotReport(house) {
+  const site = house?.site;
+  if (!site?.parcel?.ring?.length || site.sample) return null;
+  const slope = groundSlope(site.terrain);
+  const ring = buildableRing(site);
+  const inside = (p) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y || 1e-9) + a.x) hit = !hit;
+    }
+    return hit;
+  };
+  const ends = (house.walls || []).flatMap((w) => [w.start, w.end]);
+  const fits = ring.length >= 3 ? ends.every(inside) : null;
+  return { label: site.label, parcelId: site.parcel.parcelId, slope, fits };
+}
+
+function compass(az) {
+  return ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Math.round((((az % 360) + 360) % 360) / 45) % 8];
+}
+
+function landNote(ctx) {
+  const lot = lotReport(ctx.house);
+  if (!lot) return null;
+  return {
+    id: "land",
+    title: `Your lot: ${lot.label}`,
+    why: "The lot comes from the public parcel layer and the ground heights from USGS. Confirm both against the county map and a survey before building.",
+    math: [
+      lot.parcelId ? `Parcel ${lot.parcelId}.` : null,
+      lot.slope ? `The ground falls about ${lot.slope.percent.toFixed(1)}% toward the ${compass(lot.slope.downhill)}.` : "The ground heights weren't found, so it's drawn flat.",
+      lot.fits === false ? "Part of the house is outside the buildable area (inside the setbacks). Move it in the Site layer." : lot.fits ? "The house is inside the buildable area." : null,
+    ].filter(Boolean),
+    sources: ["dnrParcels", "usgsElevation"],
+  };
+}
+
+function bermNote(ctx) {
+  const lot = lotReport(ctx.house);
+  if (!lot?.slope || lot.slope.percent < 5 || !ctx.place) return null;
+  const toSun = ctx.place.lat >= 0 ? 180 : 0;
+  const off = Math.abs(((lot.slope.downhill - toSun + 540) % 360) - 180);
+  if (off > 45) return null;
+  return {
+    id: "berm-north",
+    title: "The ground falls toward the sun: set the north side into the hill",
+    why: "Lovins' house is partly underground, with the north wall bermed over, so the cold side faces earth instead of wind and the sunny side opens to the view. A lot that slopes down to the south lets you do the same with less digging.",
+    math: [`Slope about ${lot.slope.percent.toFixed(1)}% falling to the ${compass(lot.slope.downhill)}.`, "Earth against a wall needs drainage and a wall built to hold soil; ask the engineer."],
+    sources: ["lovinsGuide", "usgsElevation"],
   };
 }
