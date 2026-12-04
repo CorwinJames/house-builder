@@ -26,6 +26,7 @@ export const FINISH_2D = {
   tile: "#D5CFC3",
   stone: "#D2C4B0",
   concrete: "#C5C6C1",
+  earth: "#C9A57E",
 };
 
 export const FINISH_3D = {
@@ -33,6 +34,7 @@ export const FINISH_3D = {
   tile: 0xd0cac0,
   stone: 0xcbbda8,
   concrete: 0xc2c3be,
+  earth: 0xc2a07a,
 };
 
 export const FINISH_LABEL = {
@@ -40,4 +42,5 @@ export const FINISH_LABEL = {
   tile: "Tile",
   stone: "Stone",
   concrete: "Concrete",
+  earth: "Earthen floor",
 };

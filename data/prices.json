@@ -176,6 +176,30 @@
       "dateChecked": "2026-11-11"
     },
     {
+      "id": "earth-floor",
+      "name": "Earthen floor (poured adobe)",
+      "category": "finishes",
+      "kind": "material",
+      "unit": "square foot",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-04"
+    },
+    {
+      "id": "clay-plaster",
+      "name": "Clay plaster on wood lath (partitions)",
+      "category": "finishes",
+      "kind": "material",
+      "unit": "cubic foot",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-04"
+    },
+    {
       "id": "paint",
       "name": "Interior paint",
       "category": "finishes",

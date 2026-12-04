@@ -8,44 +8,14 @@
  * until you import this file. No price is added here.
  */
 import { writeFileSync } from "node:fs";
+import { localFeet, ringsFromGeoJson } from "../src/site/parcelShape.js";
 
 const PARCELS = "https://gis.dnr.wa.gov/site2/rest/services/Public_Forest_Practices/WADNR_PUBLIC_OCIO_Parcels/MapServer/0/query";
 const GEOCODE = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
 const ELEVATION = "https://epqs.nationalmap.gov/v1/json";
 const SOIL = "https://sdmdataaccess.sc.egov.usda.gov/Spatial/SDMWGS84Geographic.wfs";
 
-export function localFeet(ringLonLat) {
-  const lon0 = ringLonLat.reduce((sum, point) => sum + point[0], 0) / ringLonLat.length;
-  const lat0 = ringLonLat.reduce((sum, point) => sum + point[1], 0) / ringLonLat.length;
-  const feetPerDegLat = 364000;
-  const feetPerDegLon = 364000 * Math.cos((lat0 * Math.PI) / 180);
-  const local = ringLonLat.map(([lon, lat]) => ({
-    x: (lon - lon0) * feetPerDegLon,
-    y: (lat - lat0) * feetPerDegLat,
-  }));
-  const ys = local.map((point) => point.y);
-  const xs = local.map((point) => point.x);
-  const dx = 38 - (Math.min(...xs) + Math.max(...xs)) / 2;
-  const dy = -80 - Math.min(...ys);
-  return {
-    origin: { lon: lon0, lat: lat0 },
-    ring: local.map((point) => ({ x: round(point.x + dx), y: round(point.y + dy) })),
-  };
-}
-
-export function ringsFromGeoJson(geojson) {
-  const features = geojson.features || [];
-  const rings = [];
-  for (const feature of features) {
-    const geometry = feature.geometry;
-    if (!geometry) continue;
-    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
-    for (const polygon of polygons) {
-      if (polygon[0]?.length) rings.push(polygon[0].map(([lon, lat]) => [lon, lat]));
-    }
-  }
-  return rings;
-}
+export { localFeet, ringsFromGeoJson };
 
 export async function geocodeAddress(address, fetchImpl = fetch) {
   const url = `${GEOCODE}?address=${encodeURIComponent(address)}&benchmark=Public_AR_Current&format=json`;
@@ -60,8 +30,8 @@ export async function geocodeAddress(address, fetchImpl = fetch) {
 export async function queryParcel({ parcel, point }, fetchImpl = fetch) {
   const params = new URLSearchParams({
     where: parcel
-      ? `COUNTY_NM='Jefferson' AND (ORIG_PARCEL_ID='${parcel.replace(/'/g, "")}' OR PARCEL_ID_NR='${parcel.replace(/'/g, "")}')`
-      : "COUNTY_NM='Jefferson'",
+      ? `COUNTY_NM='31' AND (ORIG_PARCEL_ID='${parcel.replace(/'/g, "")}' OR PARCEL_ID_NR='031-${parcel.replace(/'/g, "")}')`
+      : "COUNTY_NM='31'", // Jefferson County in the DNR layer
     outFields: "ORIG_PARCEL_ID,PARCEL_ID_NR,SITUS_ADDRESS,COUNTY_NM",
     returnGeometry: "true",
     outSR: "4326",
