@@ -93,3 +93,37 @@ const rows = takeoff(placeTemplate(base, TEMPLATES.find((t) => t.id === "jp-mink
 for (const rowId of ["paper-screen", "earth-infill", "timber-column", "raised-floor"]) assert.ok(rows.some((r) => r.id === rowId && r.quantity > 0), `cost row ${rowId}`);
 
 console.log(`templates: ${TEMPLATES.length} templates place, roof, turn, and cost`);
+
+// Our passive house: the porch lets the Dec 21 noon sun reach the whole south glass and keeps the Jun 21 noon sun off it.
+{
+  const { sunObstacles, litRange } = await import("../src/sun/rays.js");
+  const { sunVector } = await import("../src/sun/solar.js");
+  const ours = TEMPLATES.find((t) => t.id === "ours-passive");
+  const g = templateGeometry(ours);
+  const area = g.rooms.filter((room) => room.kind === "heated").reduce((sum, room) => sum + Math.abs(polygonArea(room.polygon)), 0);
+  assert.ok(Math.abs(area - 1800) < 60, `about 1,800 sq ft of floor inside the walls (${area})`);
+  const placed = placeTemplate(base, ours, { x: 300, y: 300 }, 0, id).house;
+  const baseIds = new Set(base.walls.map((wall) => wall.id));
+  const mineWalls = placed.walls.filter((wall) => !baseIds.has(wall.id) && wall.assemblyId === "hempcrete-exterior");
+  const southY = Math.min(...mineWalls.map((wall) => Math.min(wall.start.y, wall.end.y)));
+  const south = placed.openings.filter((o) => o.type === "window").filter((o) => {
+    const wall = mineWalls.find((w) => w.id === o.wallId);
+    return wall && Math.abs(wall.start.y - southY) < 0.01 && Math.abs(wall.end.y - southY) < 0.01;
+  });
+  assert.equal(south.length, 5, "five south windows");
+  const lat = 48.117; // Port Townsend
+  for (const [label, el, check] of [
+    ["Dec 21 noon", 90 - lat - 23.44, (r, o) => r && r[0] <= o.sill + 0.01 && r[1] >= o.sill + o.height - 0.01],
+    ["Jun 21 noon", 90 - lat + 23.44, (r) => !r],
+  ]) {
+    const obstacles = sunObstacles(placed, { up: true, vector: sunVector(180, el) }, { full: true });
+    for (const o of south) {
+      const wall = placed.walls.find((w) => w.id === o.wallId);
+      const dir = Math.sign(wall.end.x - wall.start.x);
+      const p = { x: wall.start.x + dir * (o.offset + o.width / 2), y: southY - wall.thickness / 2 - 0.02 };
+      const r = litRange(obstacles, p, o.sill, o.sill + o.height, wall);
+      assert.ok(check(r, o), `${label}: window at ${p.x.toFixed(1)} sunlit ${JSON.stringify(r)}`);
+    }
+  }
+  console.log(`ours: ${Math.round(area)} sq ft inside, winter sun in, summer sun out`);
+}
