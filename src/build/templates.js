@@ -51,6 +51,15 @@ export const TEMPLATE_SOURCES = {
   hanok: { name: "Wikipedia: Hanok", url: "https://en.wikipedia.org/wiki/Hanok" },
   hanokShapes: { name: "Secret Retreats: Hanok shapes", url: "https://www.secret-retreats.com/experience-hanok-culture" },
   hyangdan: { name: "Encyclopedia of Korean Culture (AKS): 경주 양동 향단", url: "https://encykorea.aks.ac.kr/Article/E0062889" },
+  corePlumbing: { name: "PNNL Building America Solution Center: Core and manifold plumbing", url: "https://basc.pnnl.gov/resource-guides/core-and-manifold-plumbing" },
+  fema232: { name: "FEMA 232: Homebuilders' Guide to Earthquake-Resistant Design and Construction", url: "https://www.fema.gov/node/homebuilders-guide-earthquake-resistant-design-and-construction" },
+  rammedR: { name: "Mother Earth News: Building rammed earth homes (about R-0.25 per inch)", url: "https://www.motherearthnews.com/sustainable-living/green-homes/building-rammed-earth-homes-zmaz96amzgoe/" },
+  hempR: { name: "UW–Madison Extension: Hempcrete (R-value per inch)", url: "https://lacrosse.extension.wisc.edu/2022/07/08/hempcrete" },
+  psv: { name: "AIVC / BRE: Passive stack ventilation in dwellings", url: "https://www.aivc.org/sites/default/files/airbase_10839.pdf" },
+  nkba: { name: "NKBA Kitchen Planning Guidelines", url: "https://kb.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf" },
+  steam: { name: "Construction Canada: Steam shower systems (sealed door, sloped ceiling)", url: "https://constructioncanada.net/steam-shower-systems/2" },
+  rainWa: { name: "WA Department of Ecology: Rainwater collection", url: "https://ecology.wa.gov/water-shorelines/water-supply/water-recovery-solutions/rainwater-collection" },
+  tank: { name: "Lowe's: Norwesco 2,500 gal water tank (95 in across, 91 in tall)", url: "https://lowes.com/pd/Norwesco-2500-Gallon-Plastic-Black-Water-Storage-Tank/5015567705" },
   changdae: { name: "Korean Heritage (AKS wiki, from the National Heritage Portal): 양평 창대리 고가", url: "https://dh.aks.ac.kr/~heritage/wiki/index.php/%EC%96%91%ED%8F%89_%EC%B0%BD%EB%8C%80%EB%A6%AC_%EA%B3%A0%EA%B0%80" },
   changdaeStay: { name: "Korea Tourism Organization (via KoreaCharts): Hanok The One, Changdae-ri", url: "https://info.koreacharts.com/tour/3102087/contents.html" },
   hyangdanKan: { name: "Tectonic Characteristics of 'Kan' in Hyangdan at Yang-Dong Village (KIRA, 2002)", url: "https://koreascience.kr/article/JAKO200229264789965.page" },
@@ -358,6 +367,91 @@ function shoin() {
   L.door(tsugi, "s", 9, "sliding");
   L.door(tsugi, "e", 9, "sliding");
   L.door(genkan, "e", 4, "sliding");
+  return L.t;
+}
+
+/**
+ * Our passive house: one storey, about 1,800 sq ft heated, three bedrooms
+ * (ours, guest, office), 2.5 baths, for Jefferson County.
+ *
+ * - A plain 64 x 32 ft rectangle (about 1,800 sq ft of floor inside the walls), long side to the south, under one gable
+ *   roof: the simplest shape for earthquakes (FEMA 232) and for the sun.
+ * - Living rooms and bedrooms along the south; everything with water in one
+ *   line along the north (primary bath and steam room, kitchen sink wall,
+ *   laundry with the water heater, hall bath, powder room), so pipes stay short.
+ * - Hempcrete on every outside wall (it insulates); the rammed earth goes
+ *   inside, as the wall between living room and kitchen, where the winter sun
+ *   reaches it and it stores the heat.
+ * - A 7 ft porch across the south, sized so the Dec 21 noon sun clears it and
+ *   reaches the whole window, while the Jun 21 noon sun is kept off the glass
+ *   (checked in scripts/test-templates.mjs).
+ * - A closed kitchen with room for a table, its own door and its own vent
+ *   stack; a north cool cupboard with a flue; passive stack vents from every
+ *   wet room; a sealed steam room; an open shower glazed to a walled garden.
+ * - Rain tanks to the north, shown at real size.
+ */
+function ourPassive() {
+  const L = layout();
+  const b = L.building("house", { name: "Our passive house", style: "gable", ridge: "east-west", curve: 0, ext: "hempcrete-exterior", int: EXT.part });
+  const up = 0.5;
+  const wet = { finish: "concrete" };
+  // South: rooms that want the sun.
+  const primary = L.room("Primary bedroom", 0, 0, 16, 16, { building: b, level: up });
+  const living = L.room("Living room (rammed-earth heat wall behind)", 16, 0, 37, 16, { building: b, level: up, finish: "concrete", sides: { n: "rammed-earth-interior" } });
+  const guest = L.room("Guest bedroom", 37, 0, 50, 16, { building: b, level: up });
+  const office = L.room("Office (bedroom 3)", 50, 0, 64, 16, { building: b, level: up });
+  // North: the primary suite's dressing, bath, steam room.
+  const closet = L.room("Walk-in closet", 0, 16, 6, 23, { building: b, level: up });
+  const dressing = L.room("Dressing", 6, 16, 16, 23, { building: b, level: up });
+  const bath = L.room("Primary bath (open shower, glass to garden)", 0, 23, 11, 32, { building: b, level: up, ...wet });
+  const steamRoom = L.room("Steam room (sealed)", 11, 23, 16, 32, { building: b, level: up, ...wet });
+  // Kitchen, closed, with a table; then the wet line east.
+  const kitchen = L.room("Kitchen with table (closed, own vent)", 16, 16, 33, 32, { building: b, level: up, finish: "concrete" });
+  const cool = L.room("Cool cupboard (vented, flue to roof)", 33, 20, 37, 32, { building: b, level: up, ...wet });
+  const laundry = L.room("Laundry, mudroom, water heater", 37, 20, 43, 32, { building: b, level: up, ...wet });
+  const hallBath = L.room("Hall bath", 43, 20, 51, 32, { building: b, level: up, ...wet });
+  const coats = L.room("Coats", 51, 20, 55, 25, { building: b, level: up });
+  const powder = L.room("Powder room", 51, 25, 55, 32, { building: b, level: up, ...wet });
+  const entry = L.room("Entry (airlock)", 55, 20, 64, 32, { building: b, level: up, ...wet });
+  const hall = L.room("Hall", 33, 16, 64, 20, { building: b, level: up });
+  // Outside.
+  L.room("Porch (rain cover, sized for the sun)", 0, -7, 64, 0, { kind: "covered", building: b, level: 0.3, finish: "stone" });
+  L.posts(0, -7, 64, -7, 10.67, 0.67, b);
+  L.room("Shower garden (walled)", -10, 19, 0, 32, { kind: "site", finish: "stone" });
+  L.wall(-10, 19, -10, 32, EXT.timber);
+  L.wall(-10, 32, 0, 32, EXT.timber);
+  L.wall(-10, 19, 0, 19, EXT.timber);
+  L.room("Rain tanks (2 x 2,500 gal, about 8 ft across, 7.6 ft tall)", 37, 35, 55, 44, { kind: "site", finish: "concrete" });
+  // South glass: windows sill 2 ft, head 7 ft, with solid wall kept at the corners.
+  L.window(primary, "s", 7, 0.55, 5, 2);
+  L.window(living, "s", 5, 0.15, 5, 2);
+  L.door(living, "s", 8, "sliding");
+  L.window(living, "s", 5, 0.85, 5, 2);
+  L.window(guest, "s", 6, 0.5, 5, 2);
+  L.window(office, "s", 6, 0.4, 5, 2);
+  // Doors inside.
+  L.door(primary, "e", 3, "swing", 0.75);
+  L.door(primary, "n", 3, "swing", 0.7);
+  L.door(closet, "e", 2.5);
+  L.door(bath, "s", 2.5, "swing", 0.8);
+  L.door(steamRoom, "w", 2.5);
+  L.door(living, "n", 4, "sliding", 0.5);
+  L.door(living, "n", 3, "cased", 0.9);
+  L.door(kitchen, "e", 3, "swing", 0.13);
+  L.door(cool, "w", 2.5, "swing", 0.75);
+  L.door(laundry, "s", 3);
+  L.door(hallBath, "s", 2.5);
+  L.door(coats, "s", 2.5);
+  L.door(powder, "e", 2.5);
+  L.door(entry, "s", 3, "cased", 0.3);
+  L.door(guest, "n", 3);
+  L.door(office, "n", 3);
+  // Outside doors and the little north/east/west glass.
+  L.door(bath, "w", 6, "sliding");
+  L.door(laundry, "n", 3);
+  L.door(entry, "e", 3, "swing", 0.5);
+  L.window(kitchen, "n", 4, 0.3, 3, 4.5);
+  L.window(hallBath, "n", 3, 0.5, 2, 5);
   return L.t;
 }
 
@@ -796,6 +890,11 @@ export const TEMPLATES = [
     id: "kr-square", group: "Korea", name: "Hanok ㅁ (enclosed)", make: hanokSquare,
     about: "Northern closed plan: four wings around a square courtyard, the gate through the south wing.",
     sources: ["hanokShapes", "hanok", "kan"],
+  },
+  {
+    id: "ours-passive", group: "Ours", name: "Our passive house (1,800 sq ft, 3 bed, 2.5 bath)", make: ourPassive,
+    about: "One storey, 64 x 32 ft (about 1,800 sq ft of floor inside the walls), long side south, one gable roof: a plain rectangle is the simplest shape for earthquakes. Bedrooms and living along the south; every room with water in one line along the north so the pipes stay short (primary bath with an open shower glazed to a walled garden and a separate sealed steam room, kitchen sink wall, laundry with the water heater, hall bath, powder room). Hempcrete on all outside walls for warmth; rammed earth moved inside as the heat-storing wall behind the living room, where the winter sun lands. A 7 ft south porch keeps rain off and is sized so the December noon sun still reaches the whole window and the June noon sun stays off the glass. Closed kitchen with room for a table; a north cool cupboard with a flue to the roof; passive stack vents from the kitchen, baths, laundry, and steam room; airlock entry. Two 2,500 gal rain tanks to the north at real size. A starting point to change, not an engineered design.",
+    sources: ["corePlumbing", "fema232", "rammedR", "hempR", "psv", "nkba", "steam", "rainWa", "tank"],
   },
 ];
 
