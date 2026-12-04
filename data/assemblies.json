@@ -12,9 +12,18 @@
       "defaultExterior": true,
       "swatch": "#C6B489",
       "layers": [
-        { "name": "lime plaster", "thickness": 0.125 },
-        { "name": "hempcrete", "thickness": 0.75 },
-        { "name": "lime plaster", "thickness": 0.125 }
+        {
+          "name": "lime plaster",
+          "thickness": 0.125
+        },
+        {
+          "name": "hempcrete",
+          "thickness": 0.75
+        },
+        {
+          "name": "lime plaster",
+          "thickness": 0.125
+        }
       ],
       "framing": {
         "stud": "2x6",
@@ -28,6 +37,39 @@
       "note": "placeholder: needs engineer/code verification. 12 inch exterior wall with a 2x6 stud at 24 inches on center, embedded in the hempcrete. No code citation."
     },
     {
+      "id": "hempcrete-exterior-thick",
+      "name": "Hempcrete exterior, thick (R-40)",
+      "short": "Hempcrete thick",
+      "renderAssembly": "hempcrete",
+      "role": "exterior",
+      "thickness": 1.917,
+      "swatch": "#C6B489",
+      "layers": [
+        {
+          "name": "lime plaster",
+          "thickness": 0.125
+        },
+        {
+          "name": "hempcrete",
+          "thickness": 1.667
+        },
+        {
+          "name": "lime plaster",
+          "thickness": 0.125
+        }
+      ],
+      "framing": {
+        "stud": "2x6",
+        "studThickness": 0.125,
+        "studDepth": 0.458,
+        "spacing": 2,
+        "spacingNote": "24 inches on center",
+        "embedded": true
+      },
+      "source": null,
+      "note": "placeholder: needs engineer/code verification. 23 inch exterior wall: 20 inches of hempcrete (R-40 at the R-2 per inch this app uses for hempcrete) between lime plasters, the R-40 Amory Lovins used for walls at his house in Snowmass. The stud is drawn like the 12 inch wall and is not engineered for this depth. No code citation."
+    },
+    {
       "id": "rammed-earth-exterior",
       "name": "Rammed earth exterior",
       "short": "Rammed earth",
@@ -37,7 +79,10 @@
       "suggestWhen": "east-west",
       "swatch": "#A85B3C",
       "layers": [
-        { "name": "rammed earth", "thickness": 1.5 }
+        {
+          "name": "rammed earth",
+          "thickness": 1.5
+        }
       ],
       "framing": null,
       "source": null,
@@ -52,9 +97,18 @@
       "thickness": 1,
       "swatch": "#C6B489",
       "layers": [
-        { "name": "lime plaster", "thickness": 0.125 },
-        { "name": "hempcrete", "thickness": 0.75 },
-        { "name": "lime plaster", "thickness": 0.125 }
+        {
+          "name": "lime plaster",
+          "thickness": 0.125
+        },
+        {
+          "name": "hempcrete",
+          "thickness": 0.75
+        },
+        {
+          "name": "lime plaster",
+          "thickness": 0.125
+        }
       ],
       "framing": {
         "stud": "2x6",
@@ -76,7 +130,10 @@
       "thickness": 1.5,
       "swatch": "#A85B3C",
       "layers": [
-        { "name": "rammed earth", "thickness": 1.5 }
+        {
+          "name": "rammed earth",
+          "thickness": 1.5
+        }
       ],
       "framing": null,
       "source": null,
@@ -91,9 +148,18 @@
       "thickness": 0.5,
       "swatch": "#E4C09A",
       "layers": [
-        { "name": "gypsum", "thickness": 0.042 },
-        { "name": "stud bay", "thickness": 0.416 },
-        { "name": "gypsum", "thickness": 0.042 }
+        {
+          "name": "gypsum",
+          "thickness": 0.042
+        },
+        {
+          "name": "stud bay",
+          "thickness": 0.416
+        },
+        {
+          "name": "gypsum",
+          "thickness": 0.042
+        }
       ],
       "framing": {
         "stud": "2x4",
@@ -115,9 +181,18 @@
       "thickness": 0.67,
       "swatch": "#D9CBB0",
       "layers": [
-        { "name": "lime plaster", "thickness": 0.083 },
-        { "name": "earth infill", "thickness": 0.5 },
-        { "name": "lime plaster", "thickness": 0.083 }
+        {
+          "name": "lime plaster",
+          "thickness": 0.083
+        },
+        {
+          "name": "earth infill",
+          "thickness": 0.5
+        },
+        {
+          "name": "lime plaster",
+          "thickness": 0.083
+        }
       ],
       "framing": null,
       "source": {
@@ -136,7 +211,10 @@
       "noPaint": true,
       "swatch": "#8E8A84",
       "layers": [
-        { "name": "brick", "thickness": 1.0 }
+        {
+          "name": "brick",
+          "thickness": 1.0
+        }
       ],
       "framing": null,
       "source": {
@@ -155,7 +233,10 @@
       "noPaint": true,
       "swatch": "#F1EADB",
       "layers": [
-        { "name": "paper screen", "thickness": 0.17 }
+        {
+          "name": "paper screen",
+          "thickness": 0.17
+        }
       ],
       "framing": null,
       "source": {

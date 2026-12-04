@@ -1822,3 +1822,18 @@ button:focus-visible {
 .sun-where { display: grid; gap: 4px; }
 .sun-where .fine, .sun-place-note { margin: 0; }
 .sun-where .solar-search input { flex: 1; min-width: 0; }
+
+/* Improve tool */
+.improve-list { gap: 8px; }
+.improve-card { border: 1px solid rgba(42, 36, 27, 0.12); border-radius: 10px; padding: 8px 10px; display: grid; gap: 5px; background: rgba(255, 255, 255, 0.55); }
+.improve-card.is-on { border-color: #2F9E44; box-shadow: inset 3px 0 0 #2F9E44; }
+.improve-title { all: unset; cursor: pointer; font-weight: 700; line-height: 1.25; }
+.improve-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.improve-toggle[aria-pressed="true"] { background: #2F9E44; color: #fff; border-color: #2F9E44; }
+.improve-accept { font-weight: 700; }
+.improve-why { display: grid; gap: 4px; font-size: 0.78rem; }
+.improve-why p, .improve-note p { margin: 0; }
+.improve-math { margin: 0; padding-left: 16px; font-variant-numeric: tabular-nums; }
+.improve-src { margin: 0; padding-left: 16px; font-size: 0.72rem; }
+.improve-note summary { cursor: pointer; font-weight: 600; }
+.improve-note { padding: 4px 0; }

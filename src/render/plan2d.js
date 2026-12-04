@@ -1541,6 +1541,7 @@ export function createPlanView(canvas, initialHouse) {
     drawConstraintBadges();
     drawGuides();
     drawAlignGuides();
+    drawReviewMarks();
     drawCompass();
     drawWatermark();
     drawMarkers();
@@ -2658,6 +2659,51 @@ export function createPlanView(canvas, initialHouse) {
       ctx.textAlign = "left";
       ctx.fillText(guide.label, left + 6, top + 16);
       ctx.setLineDash([5, 4]);
+    }
+    ctx.restore();
+  }
+
+  /** Improve tool: outline what each suggestion changes (green when shown, amber when only open). */
+  function drawReviewMarks() {
+    const marks = overlay?.reviewMarks || [];
+    if (!marks.length) return;
+    ctx.save();
+    for (const mark of marks) {
+      const color = mark.on ? "#2F9E44" : "#E8A33D";
+      ctx.strokeStyle = color;
+      ctx.fillStyle = mark.on ? "rgba(47, 158, 68, 0.10)" : "rgba(232, 163, 61, 0.10)";
+      ctx.setLineDash(mark.on ? [] : [6, 4]);
+      ctx.lineWidth = 3;
+      for (const id of mark.walls || []) {
+        const wall = house.walls?.find((item) => item.id === id);
+        if (!wall) continue;
+        const a = worldToScreen(wall.start.x, wall.start.y);
+        const b = worldToScreen(wall.end.x, wall.end.y);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 2;
+      for (const id of mark.rooms || []) {
+        const room = house.rooms?.find((item) => item.id === id);
+        if (!room?.polygon?.length) continue;
+        ctx.beginPath();
+        room.polygon.forEach((p, i) => {
+          const q = worldToScreen(p.x, p.y);
+          if (i) ctx.lineTo(q.x, q.y);
+          else ctx.moveTo(q.x, q.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      for (const p of mark.points || []) {
+        const q = worldToScreen(p.x, p.y);
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
