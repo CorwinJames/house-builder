@@ -45,6 +45,7 @@ import { previewPlacement, suggestionNote } from "../build/placement.js";
 import { pointInRing } from "../build/space.js";
 import { openingFits, snapOpeningOffset } from "../build/openings.js";
 import { alignTargets, snapPoint, snapScale } from "../build/alignSnap.js";
+import { REVIEW_SOURCES, applyEdits, reviewHouse } from "../efficiency/review.js";
 import { FINE_GRID_FT, placePoint, projectOntoWall, snapAngleNear, snapToGrid, snapTranslation } from "../build/snap.js";
 import { tidyHouse, wallsTouchingRoom } from "../build/tidy.js";
 import {
@@ -118,6 +119,7 @@ const TOOLS = [
   { id: "furnish", label: "Furnish", icon: "🛋", tip: "Toilet, sinks, shower, stove, dishwasher, fridge, washer, dryer, and wardrobe at real size" },
   { id: "roof", label: "Roof", icon: "△", tip: "Roof shape, pitch, eaves, and a clerestory band of high glass" },
   { id: "solar", label: "Solar", icon: "☀", tip: "Passive solar: sun angles, eaves, awnings, and roof pitch" },
+  { id: "improve", label: "Improve", icon: "✦", tip: "Suggested edits to make the house use less energy: see each one, turn it on and off, accept it" },
   { id: "electrical", label: "Power", icon: "⚡", tip: "Place outlets, lights, and the panel" },
   { id: "plumbing", label: "Water", icon: "💧", tip: "Place sinks, toilets, and the entry" },
   { id: "site", label: "Site", icon: "🌳", tip: "Place the well, tank, and field" },
@@ -164,6 +166,7 @@ const TOOL_HINTS = {
   column: "Click to place a post. Row: drag along a line and posts go in at the spacing you picked.",
   roof: "Click a roof to pick it. Each building has its own form, ridge, curve, and platform. Clerestory adds a band of high glass between a low roof and a raised one.",
   solar: "Pick a place, then click a window to see its noon sun through the year. The panel suggests eaves, awnings, and roof pitch.",
+    improve: "Each suggestion can be shown on the plan and in 3D, hidden again to compare, and accepted. Nothing changes until you accept.",
   skylight: "Pick a size, then click inside a room. Turn on Sun and shade to see the light it lets in.",
   electrical: "Click a wall to place a device. Other systems fade.",
   plumbing: "Click a wall to place a fixture. Other systems fade.",
@@ -198,6 +201,49 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   let wallRatio = "free";
   let snapOn = false;
   // Alignment snapping: dragged corners click onto other things' edges and sizes. On unless turned off.
+  // Improve tool: which suggestions are shown on the plan, and which were set aside.
+  const improveUi = { shown: new Set(), dismissed: new Set(), open: null, showDismissed: false };
+  const reviewCache = new WeakMap();
+  let previewShown = null;
+  function reviewFor(doc) {
+    const view = getViewState();
+    const key = `${isFutureShown(view)}|${view.phase}`;
+    const hit = reviewCache.get(doc);
+    if (hit && hit.key === key) return hit.review;
+    const review = reviewHouse(doc, { full: isFutureShown(view), visible: (phase) => isPhaseVisible(phase, view) });
+    reviewCache.set(doc, { key, review });
+    return review;
+  }
+  /** The house with every shown suggestion applied, or null when none are shown. */
+  function previewHouse() {
+    if (mode !== "build" || tool !== "improve" || !improveUi.shown.size) return null;
+    const edits = reviewFor(house).edits.filter((edit) => improveUi.shown.has(edit.id) && !improveUi.dismissed.has(edit.id));
+    if (!edits.length) return null;
+    const key = edits.map((edit) => edit.id).join(",");
+    if (previewShown && previewShown.base === house && previewShown.key === key) return previewShown.doc;
+    let doc;
+    try {
+      doc = applyEdits(house, edits);
+    } catch (error) {
+      console.warn("Preview failed", error);
+      return null;
+    }
+    previewShown = { base: house, key, doc };
+    return doc;
+  }
+  let previewOnScreen = null;
+  /** Put the preview (or the real house) on the plan and in 3D. */
+  function syncReviewPreview() {
+    const doc = previewHouse();
+    const want = doc || house;
+    if (previewOnScreen === want) return;
+    const wasPreview = previewOnScreen && previewOnScreen !== house;
+    previewOnScreen = want;
+    if (!doc && !wasPreview) return;
+    plan.setHouse(want, { silent: true });
+    model.setHouse?.(want);
+    plan.setOverlay(makeOverlay());
+  }
   let alignOn = (() => {
     try {
       return localStorage.getItem("house-builder.alignSnap") !== "off";
@@ -320,7 +366,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (!button) return;
     tool = button.dataset.tool;
     if (tool !== "select") document.dispatchEvent(new CustomEvent("prefer-place"));
-    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish") optionsOpen = true;
+    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve") optionsOpen = true;
     publish();
     onChange();
     if (tool === "site") {
@@ -1479,6 +1525,10 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       };
       publish();
       armPan();
+      return true;
+    }
+    if (tool === "improve") {
+      publish();
       return true;
     }
     if (tool === "solar") {
@@ -2995,12 +3045,23 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   }
 
   function pushViews() {
-    plan.setHouse(house);
-    model.setHouse?.(house);
+    const shown = previewHouse() || house;
+    previewOnScreen = shown;
+    plan.setHouse(shown);
+    model.setHouse?.(shown);
     model.setSelected?.(selection?.type === "wall" ? selection.id : null);
     plan.setOverlay(makeOverlay());
     publish();
     onChange();
+  }
+
+  /** What each shown suggestion changes, to outline on the plan. */
+  function reviewMarks() {
+    if (mode !== "build" || tool !== "improve") return [];
+    const review = reviewFor(house);
+    const ids = new Set([...improveUi.shown]);
+    if (improveUi.open) ids.add(improveUi.open);
+    return review.edits.filter((edit) => ids.has(edit.id) && !improveUi.dismissed.has(edit.id)).map((edit) => ({ ...edit.targets, on: improveUi.shown.has(edit.id) }));
   }
 
   function makeOverlay() {
@@ -3029,6 +3090,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       } : null,
       guides: guidesOn ? guideBoxes() : [],
       alignGuides: (gesture?.kind === "scale" || gesture?.kind === "endpoint") && gesture.moved ? gesture.alignGuides || [] : [],
+      reviewMarks: reviewMarks(),
       rect: gesture?.kind === "room" && gesture.end ? {
         x0: gesture.start.x,
         y0: gesture.start.y,
@@ -3665,6 +3727,14 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const ghostCount = (house.electrical?.devices || []).filter((item) => item.ghost).length;
     const fixtureGhosts = (house.plumbing?.fixtures || []).filter((item) => item.ghost).length;
     const key = `${mode}|${tool}|${selection?.type || ""}|${selection?.id || ""}|${catalogId}|${roomShape}|${wallRatio}|${figureKind}|${guidesOn}|${deviceKind}|${pumpSupply}|${rates.perDevice}|${rates.panel}|${rates.perFoot}|${ghostCount}|${fixtureKind}|${fixtureGhosts}|${pipeRates.perFixture}|${house.plumbing?.supplyMethod || "manifold"}|${siteKind}|${siteGhosts.map((item) => item.kind).join(",")}|${house.site?.well?.kind || ""}|${house.site?.septic?.kind || ""}|${suggestNote}|${panelGhost ? "panel" : ""}|${suggestKind || ""}|${templateId}|${templateTurns}|${furnishKind}|${columnSize}|${columnShape}|${columnRow}|${columnSpacing}|${roofBuilding}|${tool === "solar" || tool === "roof" ? `${houseStamp(house)}|${JSON.stringify(solarUi)}|${getViewState().phase}|${getViewState().layers?.future}` : ""}`;
+    syncReviewPreview();
+    if (tool === "improve") {
+      const improveKey = `improve|${houseStamp(house)}|${[...improveUi.shown].join(",")}|${[...improveUi.dismissed].join(",")}|${improveUi.open}|${improveUi.showDismissed}|${getViewState().phase}|${getViewState().layers?.future}`;
+      if (improveKey === optionsKey && box.childElementCount) return;
+      optionsKey = improveKey;
+      paintImproveOptions(box);
+      return;
+    }
     if (key === optionsKey && box.childElementCount) {
       box.querySelector("[data-warn]")?.replaceChildren(document.createTextNode(warnings[0]?.message || ""));
       return;
@@ -4906,6 +4976,110 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   }
 
   /** The Solar tool panel: place, climate, the section, roof, windows, and checks. */
+  function paintImproveOptions(box) {
+    const review = reviewFor(house);
+    const live = review.edits.filter((edit) => !improveUi.dismissed.has(edit.id));
+    const setAside = review.edits.filter((edit) => improveUi.dismissed.has(edit.id));
+    // Forget shown ids that no longer apply (accepted, or the house changed).
+    for (const id of [...improveUi.shown]) if (!live.some((edit) => edit.id === id)) improveUi.shown.delete(id);
+    const allShown = live.length && live.every((edit) => improveUi.shown.has(edit.id));
+    const sourceLinks = (ids) => ids.map((id) => REVIEW_SOURCES[id]).filter(Boolean)
+      .map((src) => `<li><a href="${escapeAttr(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.name)}</a></li>`).join("");
+    const card = (edit, aside = false) => {
+      const on = improveUi.shown.has(edit.id);
+      const open = improveUi.open === edit.id;
+      return `<article class="improve-card${on ? " is-on" : ""}" data-edit="${edit.id}">
+        <div class="improve-head">
+          <button type="button" class="improve-title" data-open="${edit.id}" aria-expanded="${open}">${escapeHtml(edit.title)}</button>
+        </div>
+        <p class="fine">${escapeHtml(edit.summary)}</p>
+        <div class="improve-actions">
+          ${aside ? `<button type="button" class="chip" data-restore="${edit.id}">Bring back</button>` : `
+          <button type="button" class="chip improve-toggle" data-show="${edit.id}" aria-pressed="${on}" title="Turn this change on and off on the plan and in 3D">${on ? "Showing change" : "Show change"}</button>
+          <button type="button" class="chip improve-accept" data-accept="${edit.id}">Accept</button>
+          <button type="button" class="chip" data-dismiss="${edit.id}" title="Set this suggestion aside">Not now</button>`}
+          <button type="button" class="chip" data-open="${edit.id}">${open ? "Less" : "Why and the math"}</button>
+        </div>
+        ${open ? `<div class="improve-why">
+          <p>${escapeHtml(edit.why)}</p>
+          <ul class="improve-math">${edit.math.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+          <ul class="improve-src">${sourceLinks(edit.sources)}</ul>
+        </div>` : ""}
+      </article>`;
+    };
+    const notes = review.notes.map((note) => `<details class="improve-note">
+        <summary>${escapeHtml(note.title)}</summary>
+        <p>${escapeHtml(note.why)}</p>
+        <ul class="improve-math">${note.math.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+        <ul class="improve-src">${sourceLinks(note.sources)}</ul>
+      </details>`).join("");
+    box.innerHTML = `<div class="solar-panel improve-panel">
+      <section class="solar-sec">
+        <p class="opt-label">Improve: ${live.length ? `${live.length} suggested edit${live.length === 1 ? "" : "s"}` : "nothing left to suggest"}</p>
+        <p class="fine">After Amory Lovins' house in Snowmass (no furnace at 7,100 ft: R-40 walls, an R-60+ roof, super windows, sun stored in mass) and the passive-house practice that grew from it. Show a change to see it on the plan and in 3D; turn it off to see your version again. Nothing changes until you accept.</p>
+        ${review.place ? "" : `<p class="fine">Set a place in the Solar tool for the sun suggestions (eaves, glass, mass, facing) and yearly numbers.</p>`}
+        ${review.place && !review.hdd ? `<p class="fine">Yearly numbers need the climate: open the Solar tool once to look it up.</p>` : ""}
+        ${live.length ? `<div class="improve-actions">
+          <button type="button" class="chip" data-show-all aria-pressed="${allShown}">${allShown ? "Show my version" : "Show all changes"}</button>
+          <button type="button" class="chip improve-accept" data-accept-all>Accept all (${live.length})</button>
+        </div>` : ""}
+      </section>
+      ${live.length ? `<section class="solar-sec improve-list">${live.map((edit) => card(edit)).join("")}</section>` : ""}
+      ${setAside.length ? `<section class="solar-sec">
+        <button type="button" class="chip" data-show-aside aria-expanded="${improveUi.showDismissed}">${improveUi.showDismissed ? "Hide" : "Show"} ${setAside.length} set aside</button>
+        ${improveUi.showDismissed ? setAside.map((edit) => card(edit, true)).join("") : ""}
+      </section>` : ""}
+      ${notes ? `<section class="solar-sec"><p class="opt-label">Advice the plan can't draw yet</p>${notes}</section>` : ""}
+    </div>`;
+    const repaint = () => {
+      optionsKey = "";
+      syncReviewPreview();
+      plan.setOverlay(makeOverlay());
+      publish();
+    };
+    const accept = (edits, note) => {
+      if (!edits.length) return;
+      for (const edit of edits) improveUi.shown.delete(edit.id);
+      const next = applyEdits(house, edits);
+      commit(next, house, note);
+      announce(edits.length === 1 ? `Accepted: ${edits[0].title}. Undo takes it back.` : `Accepted ${edits.length} suggestions. Undo takes them all back.`);
+      repaint();
+    };
+    box.querySelectorAll("[data-show]").forEach((button) => button.addEventListener("click", () => {
+      const id = button.dataset.show;
+      if (improveUi.shown.has(id)) improveUi.shown.delete(id);
+      else improveUi.shown.add(id);
+      repaint();
+    }));
+    box.querySelector("[data-show-all]")?.addEventListener("click", () => {
+      if (allShown) improveUi.shown.clear();
+      else for (const edit of live) improveUi.shown.add(edit.id);
+      repaint();
+    });
+    box.querySelectorAll("[data-accept]").forEach((button) => button.addEventListener("click", () => {
+      const edit = live.find((item) => item.id === button.dataset.accept);
+      if (edit) accept([edit], `accepting "${edit.title}"`);
+    }));
+    box.querySelector("[data-accept-all]")?.addEventListener("click", () => accept(live, "accepting all suggestions"));
+    box.querySelectorAll("[data-dismiss]").forEach((button) => button.addEventListener("click", () => {
+      improveUi.dismissed.add(button.dataset.dismiss);
+      improveUi.shown.delete(button.dataset.dismiss);
+      repaint();
+    }));
+    box.querySelectorAll("[data-restore]").forEach((button) => button.addEventListener("click", () => {
+      improveUi.dismissed.delete(button.dataset.restore);
+      repaint();
+    }));
+    box.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => {
+      improveUi.open = improveUi.open === button.dataset.open ? null : button.dataset.open;
+      repaint();
+    }));
+    box.querySelector("[data-show-aside]")?.addEventListener("click", () => {
+      improveUi.showDismissed = !improveUi.showDismissed;
+      repaint();
+    });
+  }
+
   function paintSolarOptions(box) {
     const view = getViewState();
     const full = isFutureShown(view);
