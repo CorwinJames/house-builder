@@ -219,19 +219,38 @@ function insetCycle(face) {
       y: from.y + lefty * shift,
       dx,
       dy,
+      len,
+      leftx,
+      lefty,
+      shift,
     };
   });
   const polygon = [];
   for (let i = 0; i < lines.length; i += 1) {
     const prev = lines[(i - 1 + lines.length) % lines.length];
     const curr = lines[i];
-    const hit = lineIntersect(
+    const corner = poly[i];
+    // Where the previous wall's inner face ends and this one's begins, at this corner.
+    const prevEnd = { x: corner.x + prev.leftx * prev.shift, y: corner.y + prev.lefty * prev.shift };
+    const currStart = { x: curr.x, y: curr.y };
+    const sine = Math.abs(prev.dx * curr.dy - prev.dy * curr.dx) / (prev.len * curr.len);
+    const hit = sine < 0.02 ? null : lineIntersect(
       { x: prev.x, y: prev.y },
       { x: prev.x + prev.dx, y: prev.y + prev.dy },
       { x: curr.x, y: curr.y },
       { x: curr.x + curr.dx, y: curr.y + curr.dy },
     );
-    polygon.push(hit || { x: curr.x, y: curr.y });
+    // Two walls in (almost) a straight line meet face to face. If their
+    // thicknesses differ, the inside steps; the faces' lines would only cross
+    // far away (one room once reached 20 million ft and froze the page).
+    const reach = 4 * Math.max(prev.shift, curr.shift, 0.25);
+    if (hit && Math.hypot(hit.x - corner.x, hit.y - corner.y) <= reach) {
+      polygon.push(hit);
+    } else if (Math.hypot(prevEnd.x - currStart.x, prevEnd.y - currStart.y) < 1e-6) {
+      polygon.push(currStart);
+    } else {
+      polygon.push(prevEnd, currStart);
+    }
   }
   return polygon;
 }
