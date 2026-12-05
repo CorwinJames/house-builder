@@ -3914,7 +3914,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         </section>
         <section class="opt-section">
           <p class="opt-label">${isRoom ? "Shape" : "Length from the wall you start on"}</p>
-          <div class="swatch-row" id="shape-row">${shapes.map((item) => `<button type="button" class="chip" data-shape="${item.id}" aria-pressed="${item.id === current}">${item.label}</button>`).join("")}</div>
+          <div class="swatch-row" id="shape-row">${shapes.map((item) => `<button type="button" class="chip" data-shape="${item.id}" aria-pressed="${item.id === current}"${item.title ? ` title="${escapeAttr(item.title)}"` : ""}>${item.label}</button>`).join("")}</div>
           <p class="fine opt-hint">${hint}</p>
         </section>
         <button type="button" class="adv-toggle" id="advanced-toggle" aria-expanded="${advancedOn}" aria-controls="adv-shell"><span>More options</span><span class="chev" aria-hidden="true">›</span></button>

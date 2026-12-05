@@ -13,6 +13,8 @@
     { "id": "3-2", "name": "3:2", "symbol": "3:2", "exact": "3/2" },
     { "id": "4-3", "name": "4:3", "symbol": "4:3", "exact": "4/3" },
     { "id": "5-4", "name": "5:4", "symbol": "5:4", "exact": "5/4" },
-    { "id": "5-3", "name": "5:3", "symbol": "5:3", "exact": "5/3" }
+    { "id": "5-3", "name": "5:3", "symbol": "5:3", "exact": "5/3" },
+    { "id": "7-5", "name": "7:5", "symbol": "7:5", "exact": "7/5", "note": "Whole-number √2 (1.4): a square's side to the circle drawn around it." },
+    { "id": "10-7", "name": "10:7", "symbol": "10:7", "exact": "10/7", "note": "Whole-number √2 from above (1.4286)." }
   ]
 }

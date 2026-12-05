@@ -118,7 +118,7 @@ Construction dimensions display to the nearest 1/16 inch. When that rounding is 
 
 Proportions while drawing live in `src/build/shapeTools.js` and the tool options:
 
-- **Room tool → Shape** (Free, Square, φ, √2, 3:2, 4:3, 16:9). With a shape picked, the dragged room keeps that width : depth measured inside the walls, using each side's wall thickness. The long side follows the cursor. The live label shows the shape and the inside size. A room drawn against an existing wall reuses that wall, so its inside size can be a little off the ratio.
+- **Room tool → Shape** (Free, Square, φ, √2, δS silver 1 + √2, 7:5 and 10:7 (whole-number √2: a square and the circle around it), 3:2, 4:3, 16:9). The room card's Shape chips offer the same list (those found in `data/ratios.json`). With a shape picked, the dragged room keeps that width : depth measured inside the walls, using each side's wall thickness. The long side follows the cursor. The live label shows the shape and the inside size. A room drawn against an existing wall reuses that wall, so its inside size can be a little off the ratio.
 - **Wall tool → Length from the wall you start on** (Free, Same, φ, √2, 3:2, 4:3, 2:1). A wall started on another wall's end is that wall × the ratio or ÷ the ratio, whichever is nearer the cursor. If several walls end there, the newest one is the reference. Started anywhere else, the wall is free and the label says to start on a wall end.
 - These choices are per session, like the wall type. They do not change the house file.
 
