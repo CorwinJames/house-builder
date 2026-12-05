@@ -834,16 +834,24 @@ function wallInsulation(house) {
   const hemp = (house.walls || []).filter((wall) => hempInches(wall));
   const hits = [];
   if (hemp.length) {
-    const inches = hempInches(hemp[0]);
-    const r = Math.round(inches * HEMP_R_PER_INCH);
+    // R-20+5 adds to R-25. A hempcrete wall at or above that is a note, not an
+    // issue; that comparison is an assumption, as the text says.
+    const rOf = (wall) => Math.round(hempInches(wall) * HEMP_R_PER_INCH);
+    const short = hemp.filter((wall) => rOf(wall) < 25);
+    const wall = short[0] || hemp[0];
+    const inches = hempInches(wall);
+    const r = rOf(wall);
     hits.push({
       id: "hemp-r",
       title: `Hempcrete models about R-${r}`,
-      target: { type: "wall", id: hemp[0].id },
-      point: wallMid(hemp[0]),
-      phase: hemp[0].phase || "phase1",
-      fix: { id: "show-wall", label: "Show this wall", explain: "Move the view to this wall and select it." },
-      why: `The hemp layer in the assembly is ${inches} in. Hemp and Block publishes R-2 per inch for a conventional binder and hurd mix, so this model uses R-${r}. Table R402.1.3 asks for wood-frame walls of R-20+5 or R-13+10. That comparison is an assumption, not a U-factor calculation. Source: ${HEMP_URL}`,
+      ...(short.length ? {} : { severity: "tip" }),
+      target: { type: "wall", id: wall.id },
+      point: wallMid(wall),
+      phase: wall.phase || "phase1",
+      fix: short.length
+        ? { id: "pick-material", label: "Change the material", explain: `Pick "Hempcrete exterior, thick (R-40)" in the Material list on this wall's card.${short.length > 1 ? ` ${short.length} hempcrete walls are under R-25; each needs the change.` : ""}` }
+        : { id: "show-wall", label: "Show this wall", explain: "Move the view to this wall and select it." },
+      why: `The hemp layer in the assembly is ${inches} in. Hemp and Block publishes R-2 per inch for a conventional binder and hurd mix, so this model uses R-${r}. Table R402.1.3 asks for wood-frame walls of R-20+5 or R-13+10, which this app reads as R-25 in all. That comparison is an assumption, not a U-factor calculation. Source: ${HEMP_URL}`,
     });
   }
   const rammed = (house.walls || []).filter((wall) => (wall.assemblyId || "").includes("rammed") || wall.assembly === "rammed-earth");
