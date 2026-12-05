@@ -10,6 +10,7 @@ export const ASSEMBLY_2D = {
   "timber-infill": { fill: "#D9CBB0", stroke: "#5B3A24" },
   brick: { fill: "#8E8A84", stroke: "#4E4A45" },
   screen: { fill: "#F1EADB", stroke: "#6E5A40" },
+  glass: { fill: "#CFE5EC", stroke: "#4F7F8E" },
 };
 
 export const ASSEMBLY_3D = {

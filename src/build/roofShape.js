@@ -21,6 +21,7 @@
  */
 import { areaKind, countsAsHeated, separatesSite } from "./areas.js";
 import { clerestoryBox, clerestoryGeometry, clerestoryRoofAt } from "./clerestory.js";
+import { greenhouseOnlyWallIds, isGreenhouse } from "./greenhouse.js";
 
 export const ROOF_STYLES = [
   ["hip-and-gable", "Hip and gable"],
@@ -72,8 +73,9 @@ export function roofFootprints(house, futureShown) {
   const site = separatesSite(house);
   const groups = new Map();
   const shown = (room) => futureShown || room.phase !== "future";
+  // A greenhouse has its own glass roof (src/build/greenhouse.js).
   for (const room of house.rooms || []) {
-    if (!countsAsHeated(room) || !shown(room)) continue;
+    if (!countsAsHeated(room) || !shown(room) || isGreenhouse(room)) continue;
     const id = room.building || "main";
     if (!groups.has(id)) groups.set(id, []);
     for (const point of room.polygon || []) groups.get(id).push(point);
@@ -83,7 +85,7 @@ export function roofFootprints(house, futureShown) {
   // only named buildings (not site drawings) split the plan, an unnamed
   // covered room stays under the main roof, as before.
   for (const room of house.rooms || []) {
-    if (areaKind(room) !== "covered" || !shown(room)) continue;
+    if (areaKind(room) !== "covered" || !shown(room) || isGreenhouse(room)) continue;
     const id = room.building || (site ? null : "main");
     if (!id || !groups.has(id)) continue;
     for (const point of room.polygon || []) groups.get(id).push(point);
@@ -127,8 +129,10 @@ export function roofFootprint(house, futureShown) {
   const base = futureShown
     ? { x0: 0, y0: 0, x1: house.footprint.width, y1: house.footprint.depth }
     : { ...house.phases.phase1.bounds };
+  const glassOnly = greenhouseOnlyWallIds(house);
   for (const wall of house.walls || []) {
     if (!futureShown && wall.phase === "future") continue;
+    if (glassOnly.has(wall.id)) continue;
     base.x0 = Math.min(base.x0, wall.start.x, wall.end.x);
     base.y0 = Math.min(base.y0, wall.start.y, wall.end.y);
     base.x1 = Math.max(base.x1, wall.start.x, wall.end.x);

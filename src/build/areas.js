@@ -16,6 +16,7 @@ export function countsAsHeated(room) {
 /** A traced plan that separates the house from gardens, courtyards, and studies. */
 export function separatesSite(house) {
   return (house?.rooms || []).some((room) => {
+    if (room.greenhouse) return false; // a greenhouse is part of the house, under its own glass roof
     const kind = room.areaKind;
     return kind === "site" || kind === "study" || kind === "covered";
   });

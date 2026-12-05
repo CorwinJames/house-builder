@@ -7,6 +7,7 @@ import { skylightBom } from "./skylights.js";
 import { openingsFor, polygonArea, wallLength } from "../lib/geom.js";
 import { areaKind, areaReport, countsAsHeated, separatesSite, unionArea, wallServesHeated } from "../build/areas.js";
 import { platformRect, roofFootprints } from "../build/roofShape.js";
+import { greenhouseRoof, isGreenhouse } from "../build/greenhouse.js";
 
 const wasteById = Object.fromEntries(assumptions.waste.map((item) => [item.id, item.factor]));
 
@@ -241,6 +242,19 @@ export function takeoff(house, options = {}) {
   add({ id: "earth-infill", category: "timber", quantity: round(earth), unit: "cubic foot", kind: "material", basis: "Earth infill between timber posts: wall volume of the infill layer after openings. No waste factor." });
   add({ id: "brick-wall", category: "masonry", quantity: round(brick), unit: "cubic foot", kind: "material", basis: "Brick wall volume after openings. No waste factor." });
   add({ id: "paper-screen", category: "finishes", quantity: round(screens), unit: "square foot", kind: "material", basis: "Sliding paper screen walls, length times height." });
+
+  // Greenhouse glass: glass walls (heated or not), less doors and windows, plus each greenhouse's glass roof.
+  let glazing = 0;
+  for (const wall of walls) {
+    if (!layerThickness(wall, "greenhouse glass")) continue;
+    const cut = openings.filter((opening) => opening.wallId === wall.id).reduce((sum, opening) => sum + opening.width * (opening.height || 0), 0);
+    glazing += Math.max(0, wallLength(wall) * (wall.height || 0) - cut);
+  }
+  for (const room of rooms.filter(isGreenhouse)) {
+    const roof = greenhouseRoof(house, room);
+    if (roof) glazing += roof.roofArea + roof.extraGlassArea;
+  }
+  add({ id: "greenhouse-glazing", category: "finishes", quantity: round(glazing), unit: "square foot", kind: "material", basis: "Greenhouse glass: glass walls, length times height less doors and windows, plus each greenhouse's sloped glass roof and the glass above its walls up to the roof." });
 
   const plasterWaste = 1 + wasteFactor("plaster");
   const plasterLb = plasterVolume * plasterWaste * assumptions.limeDensityLbPerCuFt.value;

@@ -12,6 +12,7 @@ import { isFutureShown } from "./visibility.js";
 import { offsetSegment, planDimensions } from "./dimensions.js";
 import { createClerestoryRoof, createRoofGeometry, roofFootprints } from "./roof.js";
 import { platformRect, roofAt } from "../build/roofShape.js";
+import { greenhouseRoofs } from "../build/greenhouse.js";
 import { clerestoryBox, clerestoryGeometry } from "../build/clerestory.js";
 import { roomGroundLine } from "../build/annotations.js";
 import { furnitureHeight } from "../build/scaleFigures.js";
@@ -1848,6 +1849,19 @@ function addWallMeshes(wall, openings, parent, mats, cap = Infinity, joint = nul
   }
 
   for (const piece of wallPieces(wall, openings)) {
+    if (piece.kind === "solid" && wall.assembly === "glass") {
+      // Greenhouse glass: a pane in a timber frame, posts about every 4 ft.
+      const z0 = piece.z0 === 0 ? 0.02 : piece.z0;
+      place(piece.s0, piece.s1, z0, piece.z1, 0.06, mats.glass);
+      const bays = Math.max(1, Math.round((piece.s1 - piece.s0) / 4));
+      for (let i = 0; i <= bays; i += 1) {
+        const s = piece.s0 + ((piece.s1 - piece.s0) * i) / bays;
+        place(Math.max(piece.s0, s - 0.12), Math.min(piece.s1, s + 0.12), z0, piece.z1, wall.thickness, mats.door);
+      }
+      place(piece.s0, piece.s1, z0, z0 + 0.25, wall.thickness, mats.door);
+      place(piece.s0, piece.s1, piece.z1 - 0.25, piece.z1, wall.thickness, mats.door);
+      continue;
+    }
     if (piece.kind === "solid") {
       const z0 = piece.z0 === 0 ? 0.02 : piece.z0;
       const atEnd = piece.s0 <= 1e-3 || piece.s1 >= len - 1e-3;
@@ -1984,6 +1998,7 @@ function buildRoof(house, futureShown) {
     if (!largest || span > largest.span) largest = { footprint, span };
   }
   addRoofSkylights(house, group, futureShown);
+  addGreenhouseRoofs(house, group, futureShown);
   if (largest) {
     const footprint = largest.footprint;
     const label = makeSprite("Placeholder roof", false, { priority: 1, px: 30 });
@@ -1994,6 +2009,75 @@ function buildRoof(house, futureShown) {
     group.add(label);
   }
   return group;
+}
+
+const GREENHOUSE_GLASS = new THREE.MeshStandardMaterial({
+  color: 0xb7d4de,
+  roughness: 0.06,
+  metalness: 0.05,
+  transparent: true,
+  opacity: 0.4,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+});
+share(GREENHOUSE_GLASS);
+const GREENHOUSE_TIMBER = new THREE.MeshStandardMaterial({ color: 0x8a6240, roughness: 0.8 });
+share(GREENHOUSE_TIMBER);
+
+/** Plan points [x, y, height] to one mesh of triangles. */
+function planTriangles(tris, material) {
+  const positions = [];
+  for (const tri of tris) for (const [x, y, h] of tri) positions.push(x, h, -y);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, material);
+}
+
+/** A timber bar between two plan points [x, y, height]. */
+function timberBar(a, b, size = 0.25) {
+  const from = new THREE.Vector3(a[0], a[2], -a[1]);
+  const to = new THREE.Vector3(b[0], b[2], -b[1]);
+  const length = from.distanceTo(to);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(size, size, length), GREENHOUSE_TIMBER);
+  bar.position.copy(from).add(to).multiplyScalar(0.5);
+  bar.lookAt(to);
+  bar.castShadow = true;
+  return bar;
+}
+
+/**
+ * Each greenhouse's glass roof: one slope facing south at the room's sun angle,
+ * rafters about every 4 ft, glass triangles on the east and west above the walls,
+ * and glass on the north above a glass north wall.
+ */
+function addGreenhouseRoofs(house, group, futureShown) {
+  const shown = (room) => futureShown || room.phase !== "future";
+  for (const { roof } of greenhouseRoofs(house, shown)) {
+    const { x0, x1, y0, y1, eave, peak } = roof;
+    const sw = [x0, y0, eave];
+    const se = [x1, y0, eave];
+    const nw = [x0, y1, peak];
+    const ne = [x1, y1, peak];
+    const tris = [[sw, se, ne], [sw, ne, nw]];
+    // East and west: the triangle between the wall tops and the slope.
+    tris.push([[x0, y0, eave], [x0, y1, peak], [x0, y1, eave]]);
+    tris.push([[x1, y0, eave], [x1, y1, eave], [x1, y1, peak]]);
+    if (roof.northGlass && peak > roof.northTop + 0.05) {
+      const top = roof.northTop;
+      tris.push([[x0, y1, top], [x1, y1, top], [x1, y1, peak]], [[x0, y1, top], [x1, y1, peak], [x0, y1, peak]]);
+    }
+    const glass = planTriangles(tris, GREENHOUSE_GLASS);
+    glass.userData.roofSurface = true;
+    group.add(glass);
+    const bays = Math.max(1, Math.round((x1 - x0) / 4));
+    for (let i = 0; i <= bays; i += 1) {
+      const x = x0 + ((x1 - x0) * i) / bays;
+      group.add(timberBar([x, y0, eave], [x, y1, peak]));
+    }
+    group.add(timberBar(sw, se, 0.3));
+    group.add(timberBar(nw, ne, 0.3));
+  }
 }
 
 const SKYLIGHT_GLASS = new THREE.MeshStandardMaterial({

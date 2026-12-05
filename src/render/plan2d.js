@@ -28,6 +28,7 @@ import { platformRect, roofFootprints, roofLines } from "../build/roofShape.js";
 import { DINING_LENGTHS, diningChairs, isFurnishing } from "../build/furnish.js";
 import { imageCorners } from "../build/images.js";
 import { clerestoryBox, clerestoryGeometry } from "../build/clerestory.js";
+import { greenhouseTilt } from "../build/greenhouse.js";
 import { plainFeet } from "../build/angle.js";
 import { furnitureFootprint, roomGroundLine } from "../build/annotations.js";
 import { areaKind, boundsOf } from "../build/areas.js";
@@ -1452,7 +1453,13 @@ export function createPlanView(canvas, initialHouse) {
       labelBoxes.push(nameBox);
       ctx.fillText(room.name, s.x, nameY);
       ctx.restore();
-      const ground = roomGroundLine(room);
+      if (room.greenhouse && boxH >= 40) {
+        const tilt = greenhouseTilt(house, room);
+        ctx.font = `500 ${Math.max(10, nameSize - 3)}px Outfit, 'Segoe UI', sans-serif`;
+        ctx.fillStyle = "#3F6E7C";
+        ctx.fillText(`Glass roof ${Math.round(tilt.degrees)}°, low side south${kind === "heated" ? "" : " · unheated"}`, s.x, nameY + nameSize);
+      }
+      const ground = room.greenhouse ? null : roomGroundLine(room);
       if (ground && boxH >= 48 && kind === "heated") {
         ctx.font = `500 ${Math.max(10, nameSize - 3)}px Outfit, 'Segoe UI', sans-serif`;
         ctx.fillStyle = "#8A5A2B";
