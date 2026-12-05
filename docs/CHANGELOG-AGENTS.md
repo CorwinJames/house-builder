@@ -3,7 +3,7 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
-2026-12-04 | Claude | PR_LINK | Furnish tool: Office group with a desk (60 × 30 × 30 in., cited) that backs onto a wall and a desk chair (26 × 26 in., 38 in. tall, cited) that pulls up to the nearest desk or stands free; plan symbols and 3D models (wood top and legs; seat, back, arms, 5-star base). No plumbing or power point. | One desk size; other sizes would need a size picker.
+2026-12-04 | Claude | https://github.com/CorwinJames/house-builder/pull/55 | Furnish tool: Office group with a desk (60 × 30 × 30 in., cited) that backs onto a wall and a desk chair (26 × 26 in., 38 in. tall, cited) that pulls up to the nearest desk or stands free; plan symbols and 3D models (wood top and legs; seat, back, arms, 5-star base). No plumbing or power point. | One desk size; other sizes would need a size picker.
 
 2026-12-04 | Claude | https://github.com/CorwinJames/house-builder/pull/54 | Fix: Sophie's plan froze the page on open. Two walls in a straight line with different thicknesses (one 0.0000002 ft off level) made room finding cross their faces 20 million ft away; measuring that room's area sampled billions of points. Room insets now step at such joints, plans with a broken room are repaired when opened (`repairRooms` in decorateHouse), and `unionArea` never samples more than about 2 million points. Tests: scripts/test-rooms-repair.mjs. | Her file opens with the room fixed; the overlapping walls (hempcrete and partition on the same line, x 237.75 to 241.75) are still in the plan.
 
