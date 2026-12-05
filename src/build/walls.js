@@ -4,8 +4,19 @@ import { nextId } from "./ids.js";
 import { openingFits } from "./openings.js";
 import { clipToOne, clipTogether, endsAt, partnersOf, pruneJoins, remapSplit, withJoins } from "./clips.js";
 
+/**
+ * A deep copy of the house. Pictures' image data (a data URL that can be
+ * megabytes) is not copied: strings can't change, so the copy shares it.
+ * Copying it on every edit filled memory with one picture per undo step.
+ */
 export function cloneHouse(house) {
-  return JSON.parse(JSON.stringify(house));
+  const images = house?.images;
+  if (!Array.isArray(images) || !images.some((item) => typeof item?.src === "string")) return JSON.parse(JSON.stringify(house));
+  const copy = JSON.parse(JSON.stringify({ ...house, images: images.map((item) => (item && typeof item.src === "string" ? { ...item, src: "" } : item)) }));
+  copy.images.forEach((item, index) => {
+    if (item && typeof images[index]?.src === "string") item.src = images[index].src;
+  });
+  return copy;
 }
 
 export function applyAssembly(wall, assemblyId) {
