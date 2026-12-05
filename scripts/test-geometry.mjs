@@ -494,6 +494,22 @@ check("reshaping a room in a full plan reaches the ratio without merging rooms",
   }
 });
 
+check("the silver ratio and the whole-number √2 shapes reach their ratios", () => {
+  const silver = 1 + Math.SQRT2;
+  assert.ok(Math.abs(silver * silver - (2 * silver + 1)) < 1e-12, "1 + √2 solves x² = 2x + 1");
+  const corner = shapedRoomCorner({ x: 0, y: 0 }, { x: 30, y: 4 }, silver);
+  assert.ok(Math.abs(corner.insideWidth / corner.insideDepth - silver) < 1e-9);
+  const house = decorateHouse(structuredClone(sample));
+  for (const [id, value] of [["silver", silver], ["7-5", 1.4], ["10-7", 10 / 7]]) {
+    const room = house.rooms.find((item) => item.name === "Bedroom");
+    const result = snapRoomToRatio(house, room.id, id);
+    assert.equal(result.house.rooms.length, house.rooms.length, `${id} kept every room`);
+    const box = roomBox(result.house.rooms.find((item) => item.name === "Bedroom"));
+    const ratio = Math.max(box.width, box.depth) / Math.min(box.width, box.depth);
+    if (!result.warnings.length) assert.ok(Math.abs(ratio / value - 1) <= 0.003, `${id} came out ${ratio}`);
+  }
+});
+
 check("changing a locked wall's length yourself releases the lock instead of snapping back", () => {
   const ref = jw("ref", 0, 0, 10, 0);
   const target = jw("t", 0, 0, 0, 10 * Math.SQRT2);
