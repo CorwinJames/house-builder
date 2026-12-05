@@ -3,6 +3,8 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
+2026-12-04 | Claude | https://github.com/CorwinJames/house-builder/pull/57 | Type sizes on cards: room inside width/depth (moves one wall, `resizeRoom` + new `slideWall`), furniture width/depth, column size, and Width/Depth for several things picked (stretch). Duplicate now lands on clear ground (`freeOffset`) instead of on top of the room to the east, which fused walls and made the next drag tear pieces off them. The page opens in Build mode. | snapRoomToRatio still uses translateWall; the sample's butt-jointed walls give slightly skewed room outlines after any edit (pre-existing).
+
 2026-12-04 | Claude | https://github.com/CorwinJames/house-builder/pull/56 | Room shapes: silver ratio δS = 1 + √2 (≈ 2.414, x² = 2x + 1), 7:5, and 10:7 (whole-number √2 for a square and its circumscribed circle) in the Room tool and on the room card's Shape chips; 7:5 and 10:7 added to data/ratios.json; chips have hover titles. | Not added to the Wall tool's length ratios.
 
 2026-12-04 | Claude | https://github.com/CorwinJames/house-builder/pull/55 | Furnish tool: Office group with a desk (60 × 30 × 30 in., cited) that backs onto a wall and a desk chair (26 × 26 in., 38 in. tall, cited) that pulls up to the nearest desk or stands free; plan symbols and 3D models (wood top and legs; seat, back, arms, 5-star base). No plumbing or power point. | One desk size; other sizes would need a size picker.

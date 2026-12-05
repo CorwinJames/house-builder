@@ -1,5 +1,5 @@
 import { wallLength } from "../lib/geom.js";
-import { cloneHouse, translateWall } from "./walls.js";
+import { cloneHouse, slideWall, translateWall } from "./walls.js";
 import { findRatio, ratioValue, roomBox, roomProportion } from "./ratios.js";
 import { syncRooms } from "./rooms.js";
 
@@ -275,6 +275,64 @@ export function snapRoomToRatio(house, roomId, ratioId, custom = []) {
       target: { type: "room", id: roomId },
     }],
   };
+}
+
+/**
+ * Make a room's inside width (axis "x") or depth ("y") a typed length by
+ * moving one of its walls. It tries the side whose wall is an outside wall
+ * first (no neighbour shrinks), then the other, east/north before west/south,
+ * and keeps the first that reaches the size without merging or losing rooms.
+ */
+export function resizeRoom(house, roomId, axis, target) {
+  const room = house.rooms.find((item) => item.id === roomId);
+  if (!room || !(target > 0.5)) return { house, warnings: [] };
+  const box = roomBox(room);
+  const current = axis === "x" ? box.width : box.depth;
+  if (Math.abs(current - target) < 1e-3) return { house, warnings: [] };
+  const delta = target - current;
+  const sides = axis === "x" ? ["x1", "x0"] : ["y1", "y0"];
+  const shared = (wall) => (house.rooms || []).filter((other) => other.id !== roomId && touchesWall(roomBox(other), wall)).length > 0;
+  const candidates = sides
+    .map((side) => ({ side, wall: wallOnSide(house, box, side) }))
+    .filter((item) => item.wall)
+    .sort((a, b) => Number(shared(a.wall)) - Number(shared(b.wall)));
+  const center = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+  const roomCount = (house.rooms || []).length;
+  for (const { side, wall } of candidates) {
+    const outward = side.endsWith("1") ? 1 : -1;
+    let move = outward * delta;
+    for (let pass = 0; pass < 5; pass += 1) {
+      const moved = slideWall(house, wall.id, axis === "x" ? move : 0, axis === "y" ? move : 0);
+      const synced = syncRooms(moved);
+      if ((synced.rooms || []).length < roomCount) break;
+      const after = synced.rooms.find((item) => item.id === roomId) || nearestRoom(synced.rooms, center);
+      if (!after) break;
+      const shape = roomBox(after);
+      const now = axis === "x" ? shape.width : shape.depth;
+      if (Math.min(shape.width, shape.depth) < 1) break;
+      if (Math.abs(now - target) <= 0.01) return { house: synced, warnings: [], side };
+      move += outward * (target - now);
+    }
+  }
+  return {
+    house,
+    warnings: [{
+      id: "resize-room",
+      severity: "warn",
+      code: "resize.room",
+      message: "Neither wall on that side can move that far without running into another room.",
+      target: { type: "room", id: roomId },
+    }],
+  };
+}
+
+function touchesWall(box, wall) {
+  const pad = (Number(wall.thickness) || 0.5) / 2 + 0.3;
+  const x0 = Math.min(wall.start.x, wall.end.x) - pad;
+  const x1 = Math.max(wall.start.x, wall.end.x) + pad;
+  const y0 = Math.min(wall.start.y, wall.end.y) - pad;
+  const y1 = Math.max(wall.start.y, wall.end.y) + pad;
+  return box.x0 < x1 && box.x1 > x0 && box.y0 < y1 && box.y1 > y0;
 }
 
 function nearestRoom(rooms, point) {

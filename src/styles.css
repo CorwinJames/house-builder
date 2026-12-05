@@ -1840,3 +1840,4 @@ button:focus-visible {
 .lot-form { display: flex; gap: 6px; align-items: center; }
 .lot-form input { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(42, 36, 27, 0.2); font: inherit; background: rgba(255, 255, 255, 0.8); }
 .lot-finder { display: grid; gap: 6px; }
+.measure-tile.is-static strong { font-size: 0.88rem; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }

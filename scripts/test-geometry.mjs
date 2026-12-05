@@ -16,7 +16,8 @@ import { tidyHouse } from "../src/build/tidy.js";
 import { openingFits, snapOpeningOffset } from "../src/build/openings.js";
 import { addWall, resolveJunctions, decorateHouse, wallsOverlap, cloneHouse, translateWalls } from "../src/build/walls.js";
 import { snapTranslation } from "../src/build/snap.js";
-import { releaseEditedLocks, snapRoomToRatio, solveConstraints } from "../src/build/constraints.js";
+import { releaseEditedLocks, resizeRoom, snapRoomToRatio, solveConstraints } from "../src/build/constraints.js";
+import { freeOffset, duplicateSelection, selectionSet, separateSelection } from "../src/build/transform.js";
 import { roomBox } from "../src/build/ratios.js";
 import { clipToOne, detachWalls, inferJoins, isClipped, partnersOf, unclipEnd } from "../src/build/clips.js";
 import { moveEnd, clipTouching } from "../src/build/walls.js";
@@ -507,6 +508,36 @@ check("the silver ratio and the whole-number √2 shapes reach their ratios", ()
     const box = roomBox(result.house.rooms.find((item) => item.name === "Bedroom"));
     const ratio = Math.max(box.width, box.depth) / Math.min(box.width, box.depth);
     if (!result.warnings.length) assert.ok(Math.abs(ratio / value - 1) <= 0.003, `${id} came out ${ratio}`);
+  }
+});
+
+check("typing a room's inside width or depth moves one wall and keeps every room", () => {
+  const house = decorateHouse(structuredClone(sample));
+  for (const [name, axis, feet] of [["Bathroom", "x", 10], ["Bathroom", "y", 12], ["Living room", "x", 15], ["Kitchen", "y", 20]]) {
+    const room = house.rooms.find((item) => item.name === name);
+    const result = resizeRoom(house, room.id, axis, feet);
+    assert.equal(result.warnings.length, 0, `${name} ${axis}`);
+    assert.equal(result.house.rooms.length, house.rooms.length, `${name} kept every room`);
+    const box = roomBox(result.house.rooms.find((item) => item.name === name));
+    assert.ok(Math.abs((axis === "x" ? box.width : box.depth) - feet) <= 0.02, `${name} ${axis} came out ${axis === "x" ? box.width : box.depth}`);
+  }
+});
+
+check("a duplicate goes to clear ground, not on top of other rooms", () => {
+  const house = decorateHouse(structuredClone(sample));
+  const bath = house.rooms.find((item) => item.name === "Bathroom");
+  const picks = [{ type: "room", id: bath.id }];
+  const doc = separateSelection(house, picks).house;
+  const set = selectionSet(doc, picks);
+  const spot = freeOffset(doc, set);
+  assert.notEqual(spot.side, "east", "east of the Bathroom is the Bedroom");
+  let n = 0;
+  const result = duplicateSelection(doc, set, spot.dx, spot.dy, (prefix) => `${prefix}-t${n++}`);
+  const copy = result.house.rooms.find((item) => item.name === "Bathroom copy");
+  const cb = roomBox(copy);
+  for (const other of house.rooms) {
+    const ob = roomBox(other);
+    assert.ok(!(cb.x0 < ob.x1 && cb.x1 > ob.x0 && cb.y0 < ob.y1 && cb.y1 > ob.y0), `copy overlaps ${other.name}`);
   }
 });
 

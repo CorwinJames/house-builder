@@ -26,7 +26,7 @@ import {
 } from "../build/walls.js";
 import { syncRooms } from "../build/rooms.js";
 import { nextId } from "../build/ids.js";
-import { duplicateSelection, flipSelection, isEmptySet, nudgeSelection, rotateSelection, selectionBounds, selectionSet, separateSelection, shiftContents, scaleSelection } from "../build/transform.js";
+import { duplicateSelection, freeOffset, flipSelection, isEmptySet, nudgeSelection, rotateSelection, selectionBounds, selectionSet, separateSelection, shiftContents, scaleSelection, stretchSelection } from "../build/transform.js";
 import { clipToOne, clipTogether, detachWalls, endsAt, partnersOf, pruneJoins, unclipEnd } from "../build/clips.js";
 import { SCALE_FIGURES, makeFigure, scaleFigure } from "../build/scaleFigures.js";
 import { CLIMATE_RULES, climateClass, compassName, degreeDays, designPlace, noonSun, wallFacing, windowSolar } from "../sun/passive.js";
@@ -68,7 +68,7 @@ import { furnitureFootprint } from "../build/annotations.js";
 import { areaKind } from "../build/areas.js";
 import { findRatio, ratioValue, roomProportion } from "../build/ratios.js";
 import { ROOM_SHAPES, WALL_RATIOS, ratioWallEnd, shapedRoomCorner } from "../build/shapeTools.js";
-import { lockPhrase, releaseEditedLocks, snapRoomToRatio, solveConstraints, unlink } from "../build/constraints.js";
+import { lockPhrase, releaseEditedLocks, resizeRoom, snapRoomToRatio, solveConstraints, unlink } from "../build/constraints.js";
 import { deviceCostHtml, fixtureCostHtml, selectionCostHtml } from "./costs.js";
 import {
   PLACE_OPTIONS as FIXTURE_OPTIONS,
@@ -191,7 +191,8 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   const future = [];
   const undoNotes = [];
   const redoNotes = [];
-  let mode = "view";
+  // The page opens in Build: Sophie found View mode had no use on its own.
+  let mode = "build";
   let tool = "select";
   let assemblyId = DEFAULT_EXTERIOR_ID;
   let assemblyExplicit = false;
@@ -2320,7 +2321,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (hit.type === "skylight") refreshSkylight(next, item);
     if (hit.type === "furniture" && isFurnishing(item)) {
       const base = (snapshot.furniture || []).find((entry) => entry.id === hit.id) || item;
-      Object.assign(item, furnishPose(next, item.kind, { x: item.x, y: item.y }, base.rotation || 0, 3, item.id));
+      Object.assign(item, furnishPose(next, item.kind, { x: item.x, y: item.y }, base.rotation || 0, 3, item.id, item));
       delete item.wallId;
     }
     return next;
@@ -3477,16 +3478,49 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     arrange((frame) => nudgeSelection(frame.house, frame.set, dx, dy), "nudging", "");
   }
 
+  /** Stretch the selection so its width (x) or depth (y) is `feet`, the southwest corner fixed. */
+  function stretchSelectionTo(axis, feet) {
+    const frame = selectionFrame();
+    if (!frame) return;
+    const size = (box) => (axis === "x" ? box.width : (box.depth ?? box.height));
+    const now = size(frame.box);
+    if (!(now > 0)) return;
+    const anchor = { x: frame.box.x0, y: frame.box.y0 };
+    let k = feet / now;
+    let result = null;
+    // Walls keep their thickness, so the outside grows a little less than the
+    // centerlines; measure and correct once.
+    for (let pass = 0; pass < 3; pass += 1) {
+      result = stretchSelection(frame.house, frame.set, axis === "x" ? k : 1, axis === "y" ? k : 1, anchor);
+      const set = selectionSet(result.house, picks);
+      const box = selectionBounds(result.house, set);
+      const got = box ? size(box) : feet;
+      if (Math.abs(got - feet) < 0.005 || !(got > 0)) break;
+      k *= feet / got;
+    }
+    if (!result || result.house === house) return;
+    holdCamera();
+    commit(syncRooms(result.house), house, axis === "x" ? "changing the width" : "changing the depth");
+    prunePicks();
+    announce(`${axis === "x" ? "Width" : "Depth"} is now ${formatFeetFine(feet).construction}. Walls, doors, and furniture keep their real size.${detachNote(result.detached)}`);
+    publish();
+  }
+
   /** Copy the selection beside itself (to the east), and select the copy. */
   function duplicateBeside() {
     const group = picks.length ? groupOf(house, picks[0]) : null;
     const whole = group && isWholeGroup(house, group, picks);
+    let side = null;
     arrange((frame) => {
-      const result = duplicateSelection(frame.house, frame.set, Math.ceil(frame.box.width) + 2, 0, nextId);
-      // A copy of a group is a group of its own.
+      // The copy goes to the first clear spot beside the original, so it never
+      // lands on (and fuses with) other rooms.
+      const spot = freeOffset(frame.house, frame.set);
+      side = spot.side;
+      const result = duplicateSelection(frame.house, frame.set, spot.dx, spot.dy, nextId);
       if (whole) makeGroup(result.house, result.picks, `${group.name || "Group"} copy`, nextId("group"));
       return result;
-    }, "duplicating", "Duplicated it to the right. Drag it where you want it.");
+    }, "duplicating", "");
+    if (side) announce(`Duplicated it to the ${side}, on clear ground. Drag it where you want it.`);
   }
 
   /** Line the selection up with the first thing picked. */
@@ -4686,9 +4720,41 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     inspector.querySelector("#edit-delete").addEventListener("click", eraseSelection);
   }
 
+  /**
+   * A typed size tile: Enter or clicking away applies it; Escape puts the old
+   * value back. `apply(feet)` gets the parsed length in feet.
+   */
+  function typedSize(input, apply) {
+    if (!input) return;
+    const start = input.value;
+    let done = false;
+    const run = () => {
+      if (done || input.value === start) return;
+      const feet = parseLength(input.value);
+      if (!(feet > 0)) {
+        announce("Type a length, like 12, 12' 6\", or 3.8 m.", false);
+        input.value = start;
+        return;
+      }
+      done = true;
+      apply(feet);
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        input.value = start;
+        input.blur();
+      }
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      run();
+      input.blur();
+    });
+    input.addEventListener("change", run);
+  }
+
   function paintInspector() {
     const active = document.activeElement;
-    if (active && ["wall-length", "wall-angle", "wall-height", "edit-name"].includes(active.id) && inspector.contains(active)) return;
+    if (active && ["wall-length", "wall-angle", "wall-height", "edit-name", "room-width", "room-depth", "piece-width", "piece-depth", "sel-width", "sel-depth", "col-size"].includes(active.id) && inspector.contains(active)) return;
     if (mode !== "build" || !picks.length) {
       inspector.hidden = true;
       inspector.innerHTML = "";
@@ -4699,11 +4765,18 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (picks.length > 1) {
       inspector.innerHTML = `
         <header class="game-head"><h2>${picks.length} selected</h2></header>
+        ${selectionFrame() ? `<div class="measure-tiles">
+          <label class="measure-tile" title="Stretches everything picked east-west; walls keep their thickness"><input id="sel-width" value="${escapeAttr(plainFeet(selectionFrame().box.width))}" autocomplete="off" inputmode="decimal" /><span>Width ↔</span></label>
+          <label class="measure-tile" title="Stretches everything picked north-south; walls keep their thickness"><input id="sel-depth" value="${escapeAttr(plainFeet(selectionFrame().box.depth ?? selectionFrame().box.height))}" autocomplete="off" inputmode="decimal" /><span>Depth ↕</span></label>
+        </div>` : ""}
         <p>${escapeHtml(selectionFrame() ? `Moves together: ${selectionSummary(selectionFrame().set)}.` : "")}</p>
         <p class="fine">Drag any of them to move them all. Drag the round handle above to turn them. Shift-click adds or removes one; drag a box on empty floor to pick more.</p>
         ${quietDelete("Delete selected")}
       `;
       inspector.querySelector("#edit-delete").addEventListener("click", eraseSelection);
+      for (const [field, axis] of [["#sel-width", "x"], ["#sel-depth", "y"]]) {
+        typedSize(inspector.querySelector(field), (feet) => stretchSelectionTo(axis, feet));
+      }
       syncSelectionLayout();
       return;
     }
@@ -4899,11 +4972,11 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
           <input id="edit-name" class="name-input" value="${escapeAttr(room.name || "Room")}" aria-label="Room name" autocomplete="off" />
           ${statusChip(issues)}
         </header>
-        ${statTiles([
-          { icon: "▦", value: `${formatArea(polygonArea(room.polygon))} sq ft`, label: "Area" },
-          { icon: "↔", value: formatFeetFine(proportion.width).construction, label: "Width inside" },
-          { icon: "↕", value: formatFeetFine(proportion.depth).construction, label: "Depth inside" },
-        ])}
+        <div class="measure-tiles">
+          <div class="measure-tile is-static"><strong>${formatArea(polygonArea(room.polygon))}</strong><span>Area, sq ft</span></div>
+          <label class="measure-tile" title="Type a size and press Enter: one wall moves"><input id="room-width" value="${escapeAttr(plainFeet(proportion.width))}" autocomplete="off" inputmode="decimal" /><span>Width inside ↔</span></label>
+          <label class="measure-tile" title="Type a size and press Enter: one wall moves"><input id="room-depth" value="${escapeAttr(plainFeet(proportion.depth))}" autocomplete="off" inputmode="decimal" /><span>Depth inside ↕</span></label>
+        </div>
         <section class="card-section">
           <p class="opt-label">Shape <span class="shape-now">${escapeHtml(ratio ? `now ${ratio.toFixed(2)} : 1` : "")}</span></p>
           <div class="swatch-row">${shapeChips}</div>
@@ -4971,6 +5044,21 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       inspector.querySelectorAll("[data-floor-level]").forEach((button) => {
         button.addEventListener("click", () => setFloor(Number(button.dataset.floorLevel)));
       });
+      // Typed inside sizes: one wall of the room moves (an outside wall first).
+      for (const [field, axis] of [["#room-width", "x"], ["#room-depth", "y"]]) {
+        typedSize(inspector.querySelector(field), (feet) => {
+          const result = resizeRoom(house, room.id, axis, feet);
+          if (result.warnings.length) {
+            announce(result.warnings[0].message, false);
+            paintInspector();
+            return;
+          }
+          holdCamera();
+          commit(result.house, house, axis === "x" ? "changing a room's width" : "changing a room's depth");
+          announce(`${axis === "x" ? "Width" : "Depth"} inside is now ${formatFeetFine(feet).construction}. The ${{ x1: "east", x0: "west", y1: "north", y0: "south" }[result.side] || ""} wall moved.`);
+          publish();
+        });
+      }
       const floorInput = inspector.querySelector("#edit-floor");
       floorInput?.addEventListener("keydown", (event) => {
         if (event.key !== "Enter") return;
@@ -5043,12 +5131,32 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         : `${plainPiece(item.kind)}. Drag it on the plan to move it.`;
     const unlinked = spec?.link && !item.link ? " Not against a wall, so it has no plumbing or power point yet." : "";
     const remove = kind === "furniture" ? "Delete furniture" : kind === "siteFeature" ? "Delete this" : "Delete note";
+    const sized = kind === "furniture" && Number(item.width) > 0 && Number(item.depth) > 0;
     inspector.innerHTML = `
       ${gameHead(title, [])}
+      ${sized ? `<div class="measure-tiles">
+        <label class="measure-tile"><input id="piece-width" value="${escapeAttr(plainFeet(item.width))}" autocomplete="off" inputmode="decimal" /><span>Width ↔</span></label>
+        <label class="measure-tile"><input id="piece-depth" value="${escapeAttr(plainFeet(item.depth))}" autocomplete="off" inputmode="decimal" /><span>Depth ↕</span></label>
+      </div>` : ""}
       <p>${escapeHtml(detail + (unlinked || ""))}</p>
       ${quietDelete(remove)}
     `;
     inspector.querySelector("#edit-delete").addEventListener("click", eraseSelection);
+    if (sized) {
+      for (const [field, key] of [["#piece-width", "width"], ["#piece-depth", "depth"]]) {
+        typedSize(inspector.querySelector(field), (feet) => {
+          const next = cloneHouse(house);
+          const target = next.furniture.find((entry) => entry.id === item.id);
+          if (!target) return;
+          target[key] = feet;
+          // A furnishing keeps its back to the wall at its new size.
+          if (isFurnishing(target)) Object.assign(target, furnishPose(next, target.kind, { x: target.x, y: target.y }, target.rotation || 0, 3, target.id, target));
+          delete target.wallId;
+          commit(next, house, `changing the ${key} of ${title.toLowerCase()}`);
+          publish();
+        });
+      }
+    }
   }
 
   /** The Solar tool panel: place, climate, the section, roof, windows, and checks. */
@@ -5838,6 +5946,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       <p>${owner ? `A post of the ${escapeHtml(owner.toLowerCase())}. ` : ""}It runs from a stone base up to the underside of the roof. Drag it to move it.</p>
       <p class="opt-label">Size</p>
       <div class="swatch-row">${COLUMN_SIZES.map(([size, label]) => `<button type="button" class="chip" data-col-size="${size}" aria-pressed="${Math.abs((Number(item.size) || 0.75) - size) < 0.01}">${label}</button>`).join("")}</div>
+      <div class="measure-tiles"><label class="measure-tile"><input id="col-size" value="${escapeAttr(plainFeet(Number(item.size) || 0.75))}" autocomplete="off" inputmode="decimal" /><span>Across</span></label></div>
       <div class="seg">${["round", "square"].map((shape) => `<button type="button" data-col-shape="${shape}" aria-pressed="${(item.shape || "round") === shape}">${shape === "round" ? "Round" : "Square"}</button>`).join("")}</div>
       <p class="fine">placeholder: needs engineer/code verification. Post size and base are not engineered.</p>
       ${selectionCostHtml(house, selection)}
@@ -5851,6 +5960,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       commit(next, house, note);
       publish();
     };
+    typedSize(inspector.querySelector("#col-size"), (feet) => save((target) => { target.size = feet; }, "changing a column size"));
     inspector.querySelectorAll("[data-col-size]").forEach((button) => {
       button.addEventListener("click", () => save((target) => { target.size = Number(button.dataset.colSize); }, "changing a column size"));
     });

@@ -3109,6 +3109,14 @@ export function createPlanView(canvas, initialHouse) {
     fit(true);
   });
 
+  // Lets browser checks turn plan feet into screen pixels in a dev build.
+  if (import.meta.env?.DEV) {
+    window.__planToScreen = (x, y) => {
+      const p = worldToScreen(x, y);
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + p.x, y: r.top + p.y };
+    };
+  }
   return {
     setState(next) {
       state = next;
