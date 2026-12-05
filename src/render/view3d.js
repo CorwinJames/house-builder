@@ -1412,7 +1412,7 @@ function syncGhost(group, house, overlay) {
     group.add(loop);
   }
   if (overlay.ghostOpening) {
-    const wall = house.walls.find((item) => item.id === overlay.ghostOpening.wallId);
+    const wall = overlay.ghostOpening.wall || house.walls.find((item) => item.id === overlay.ghostOpening.wallId);
     if (wall) {
       const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) || 1;
       const ux = (wall.end.x - wall.start.x) / len;

@@ -2523,7 +2523,7 @@ export function createPlanView(canvas, initialHouse) {
     for (const ghost of overlay.suggestMarks || []) drawPlaceGhost(ghost, true);
     if (overlay.ghostOpening) {
       const ghost = overlay.ghostOpening;
-      const wall = house.walls.find((item) => item.id === ghost.wallId);
+      const wall = ghost.wall || house.walls.find((item) => item.id === ghost.wallId);
       if (wall) {
         const a = pointAlong(wall, ghost.offset);
         const b = pointAlong(wall, ghost.offset + ghost.width);
