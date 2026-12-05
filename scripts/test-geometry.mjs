@@ -511,6 +511,23 @@ check("the silver ratio and the whole-number √2 shapes reach their ratios", ()
   }
 });
 
+check("Shift keeps a wall end on its 0/45/90 degree line from the other end", () => {
+  const o = { x: 10, y: 10 };
+  const flat = placePoint({ x: 22, y: 12.9 }, { origin: o, constrain: true });
+  assert.equal(flat.y, 10, "nearly level: level");
+  assert.ok(Math.abs(flat.x - 22) < 1e-9, "length follows the cursor along the line");
+  const up = placePoint({ x: 11.5, y: 25 }, { origin: o, constrain: true });
+  assert.equal(up.x, 10, "nearly upright: upright");
+  const diag = placePoint({ x: 18, y: 19.5 }, { origin: o, constrain: true });
+  assert.ok(Math.abs((diag.x - 10) - (diag.y - 10)) < 1e-9 && diag.angle === 45, "near 45: exactly 45");
+  const far = placePoint({ x: 30, y: 21 }, { origin: o, constrain: true });
+  assert.ok(far.angle === 0 || far.angle === 45, "far off any line it still locks to the nearest one");
+  const gridded = placePoint({ x: 21.37, y: 10.4 }, { origin: o, constrain: true, snap: true, grid: 0.5 });
+  assert.equal(gridded.x, 21.5, "Snap on: length on the grid");
+  const pulled = placePoint({ x: 19.8, y: 10.3 }, { origin: o, constrain: true, walls: [{ start: { x: 20, y: 10 }, end: { x: 20, y: 0 } }], endMagnetFeet: 0.5 });
+  assert.deepEqual([pulled.x, pulled.y, pulled.snapped], [20, 10, "end"], "a wall end on the line pulls it on");
+});
+
 check("typing a room's inside width or depth moves one wall and keeps every room", () => {
   const house = decorateHouse(structuredClone(sample));
   for (const [name, axis, feet] of [["Bathroom", "x", 10], ["Bathroom", "y", 12], ["Living room", "x", 15], ["Kitchen", "y", 20]]) {

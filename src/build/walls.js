@@ -529,6 +529,106 @@ export function deleteOpening(house, openingId) {
   return next;
 }
 
+/**
+ * The straight run a wall piece belongs to: pieces of the same wall type laid
+ * end to end in one line, where no other wall joins at the seam (a door can't
+ * go where a partition meets the wall). Returns the ids in order along the
+ * run, with the run's start and end, or null when the piece stands alone.
+ */
+export function inLineRun(house, wallId) {
+  const walls = house.walls || [];
+  const first = walls.find((item) => item.id === wallId);
+  if (!first) return null;
+  const len = wallLength(first);
+  if (!(len > 0)) return null;
+  const ux = (first.end.x - first.start.x) / len;
+  const uy = (first.end.y - first.start.y) / len;
+  const along = (p) => (p.x - first.start.x) * ux + (p.y - first.start.y) * uy;
+  const across = (p) => Math.abs((p.x - first.start.x) * -uy + (p.y - first.start.y) * ux);
+  const inLine = (wall) => wall.assemblyId === first.assemblyId
+    && Math.abs(Number(wall.thickness) - Number(first.thickness)) < 1e-6
+    && across(wall.start) < 0.02 && across(wall.end) < 0.02;
+  const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.02;
+  const seamFree = (point, a, b) => !walls.some((wall) => wall !== a && wall !== b
+    && (Math.hypot(wall.start.x - point.x, wall.start.y - point.y) < (Number(wall.thickness) || 0.5) + 0.3
+      || Math.hypot(wall.end.x - point.x, wall.end.y - point.y) < (Number(wall.thickness) || 0.5) + 0.3
+      || near(wall.start, point) || near(wall.end, point)));
+  const span = (wall) => [along(wall.start), along(wall.end)].sort((a, b) => a - b);
+  const run = [first];
+  let [lo, hi] = span(first);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const wall of walls) {
+      if (run.includes(wall) || !inLine(wall)) continue;
+      const [a, b] = span(wall);
+      const atHi = Math.abs(a - hi) < 0.02;
+      const atLo = Math.abs(b - lo) < 0.02;
+      if (!atHi && !atLo) continue;
+      const seam = atHi ? hi : lo;
+      const point = { x: first.start.x + ux * seam, y: first.start.y + uy * seam };
+      const neighbour = run.find((item) => { const [c, d] = span(item); return Math.abs((atHi ? d : c) - seam) < 0.02; });
+      if (!seamFree(point, neighbour, wall)) continue;
+      run.push(wall);
+      if (atHi) hi = b; else lo = a;
+      grew = true;
+    }
+  }
+  if (run.length < 2) return null;
+  run.sort((a, b) => span(a)[0] - span(b)[0]);
+  return {
+    ids: run.map((wall) => wall.id),
+    start: { x: first.start.x + ux * lo, y: first.start.y + uy * lo },
+    end: { x: first.start.x + ux * hi, y: first.start.y + uy * hi },
+  };
+}
+
+/**
+ * Join an in-line run (from inLineRun) into one wall, keeping the first
+ * piece's id. Doors, windows, and wall-mounted points on the other pieces
+ * keep their place along the wall.
+ */
+export function mergeRun(house, run) {
+  if (!run || run.ids.length < 2) return house;
+  const next = cloneHouse(house);
+  const keepId = run.ids[0];
+  const keep = next.walls.find((wall) => wall.id === keepId);
+  if (!keep) return house;
+  const pieces = new Map(next.walls.filter((wall) => run.ids.includes(wall.id)).map((wall) => [wall.id, wall]));
+  const len = Math.hypot(run.end.x - run.start.x, run.end.y - run.start.y) || 1;
+  const ux = (run.end.x - run.start.x) / len;
+  const uy = (run.end.y - run.start.y) / len;
+  const along = (p) => (p.x - run.start.x) * ux + (p.y - run.start.y) * uy;
+  const pointOn = (wall, offset) => {
+    const l = wallLength(wall) || 1;
+    return { x: wall.start.x + ((wall.end.x - wall.start.x) / l) * offset, y: wall.start.y + ((wall.end.y - wall.start.y) / l) * offset };
+  };
+  for (const opening of next.openings || []) {
+    const piece = pieces.get(opening.wallId);
+    if (!piece) continue;
+    const a = along(pointOn(piece, opening.offset));
+    const b = along(pointOn(piece, opening.offset + opening.width));
+    opening.offset = Math.round(Math.min(a, b) * 1e6) / 1e6;
+    if (a > b && opening.hinge) opening.hinge = opening.hinge === "left" ? "right" : "left";
+    opening.wallId = keepId;
+  }
+  for (const list of [next.electrical?.devices || [], next.plumbing?.fixtures || []]) {
+    for (const item of list) {
+      const piece = pieces.get(item.wallId);
+      if (!piece) continue;
+      if (Number.isFinite(item.offset)) item.offset = Math.round(along(pointOn(piece, item.offset)) * 1e6) / 1e6;
+      item.wallId = keepId;
+    }
+  }
+  keep.start = { ...run.start };
+  keep.end = { ...run.end };
+  next.walls = next.walls.filter((wall) => wall.id === keepId || !pieces.has(wall.id));
+  for (const group of next.groups || []) {
+    group.members = (group.members || []).filter((member) => !(member.type === "wall" && pieces.has(member.id) && member.id !== keepId));
+  }
+  pruneJoins(next);
+  return next;
+}
+
 export function placeOpening(house, wallId, catalogItem, offset) {
   const next = cloneHouse(house);
   const wall = next.walls.find((item) => item.id === wallId);

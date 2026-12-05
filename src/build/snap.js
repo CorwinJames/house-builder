@@ -153,8 +153,9 @@ export function snapAngleNear(origin, point, grid, toleranceDeg = ANGLE_TOLERANC
  * existing wall end within `endMagnetFeet` always pulls it on, so walls join cleanly.
  * With snap on, a nearby wall wins, then a close 0/45/90 angle, then a fine grid.
  */
-export function placePoint(point, { snap = false, grid = FINE_GRID_FT, walls = [], origin = null, magnetFeet = 0, endMagnetFeet = 0 } = {}) {
+export function placePoint(point, { snap = false, grid = FINE_GRID_FT, walls = [], origin = null, magnetFeet = 0, endMagnetFeet = 0, constrain = false } = {}) {
   const lengthFrom = (x, y) => (origin ? Math.hypot(x - origin.x, y - origin.y) : 0);
+  if (constrain && origin) return constrainedPoint(point, origin, { snap, grid, walls, endMagnetFeet });
   if (endMagnetFeet > 0) {
     const ends = [];
     for (const wall of walls) {
@@ -221,4 +222,45 @@ export function snapTranslation(ends, walls, dx, dy, { radius = 0.75, lines = fa
   const best = bestEnd || bestLine;
   if (!best) return { dx, dy, snapped: null };
   return { dx: best.dx, dy: best.dy, snapped: best.kind, at: best.at };
+}
+
+/**
+ * Shift held while drawing or dragging a wall end, like Affinity: the end
+ * stays on the nearest 0/45/90° line from `origin` (horizontal, vertical, or
+ * diagonal), however far the cursor wanders. The length follows the cursor
+ * along that line (on the grid when snap is on). A wall end lying on the line
+ * near the cursor still pulls it on.
+ */
+export function constrainedPoint(point, origin, { snap = false, grid = FINE_GRID_FT, walls = [], endMagnetFeet = 0 } = {}) {
+  const dx = point.x - origin.x;
+  const dy = point.y - origin.y;
+  if (Math.hypot(dx, dy) < 1e-6) return { x: origin.x, y: origin.y, snapped: "angle", length: 0, angle: 0 };
+  const deg = normAngle((Math.atan2(dy, dx) * 180) / Math.PI);
+  const angle = (Math.round(deg / 45) * 45) % 360;
+  const rad = (angle * Math.PI) / 180;
+  const ux = Math.round(Math.cos(rad) * 1e12) / 1e12;
+  const uy = Math.round(Math.sin(rad) * 1e12) / 1e12;
+  let length = Math.max(0, dx * ux + dy * uy);
+  if (snap) length = snapToGrid(length, grid || FINE_GRID_FT);
+  let x = origin.x + ux * length;
+  let y = origin.y + uy * length;
+  if (endMagnetFeet > 0) {
+    let best = null;
+    for (const wall of walls) {
+      for (const p of [wall?.start, wall?.end]) {
+        if (!p) continue;
+        const along = (p.x - origin.x) * ux + (p.y - origin.y) * uy;
+        const off = Math.abs((p.x - origin.x) * -uy + (p.y - origin.y) * ux);
+        const gap = Math.hypot(p.x - x, p.y - y);
+        if (along > 1e-6 && off < 0.02 && gap <= endMagnetFeet && (!best || gap < best.gap)) best = { p, gap, along };
+      }
+    }
+    if (best) {
+      x = best.p.x;
+      y = best.p.y;
+      length = best.along;
+      return { x, y, snapped: "end", length, angle };
+    }
+  }
+  return { x, y, snapped: "angle", length, angle };
 }

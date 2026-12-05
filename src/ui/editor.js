@@ -18,6 +18,8 @@ import {
   moveEnd,
   clipTouching,
   placeOpening,
+  inLineRun,
+  mergeRun,
   resizeOpening,
   setWallAssembly,
   translateWalls,
@@ -181,6 +183,16 @@ const TUTORIAL = [
   "Door shows only doors. Window shows only windows. Set the size, then drag along a wall.",
   "Select a wall and drag a round handle. Tab or the card sets the length and the angle. Snap to grid lines it up.",
   "Electrical places outlets, lights, switches, and the panel. Suggest placements draws ghost outlets you can accept.",
+];
+
+// The first-plan checklist. Module level: the editor now opens in Build, so
+// the checklist is painted during start-up, before code further down runs.
+const GUIDE_STEPS = [
+  { id: "room", label: "Room", next: "Draw a room." },
+  { id: "door", label: "Door", next: "Add a door." },
+  { id: "panel", label: "Panel", next: "Place the breaker panel." },
+  { id: "outlet", label: "Outlet", next: "Add an outlet." },
+  { id: "sink", label: "Sink", next: "Add a kitchen sink." },
 ];
 
 export function attachEditor({ plan, model, sample, getViewState, patchViewState, onChange, onDocument }) {
@@ -1059,14 +1071,21 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     return Math.min(1.25, 12 / scale);
   }
 
-  function aim(world, event, origin, walls) {
+  /**
+   * Where a wall end goes. `constrain`: Shift is held while drawing or
+   * dragging a wall end, so it stays on the nearest 0/45/90° line from
+   * `origin` (Affinity-style), and the length is free unless Snap is on.
+   */
+  function aim(world, event, origin, walls, constrain = false) {
+    const locked = constrain && !!event?.shiftKey && !!origin;
     return placePoint(world, {
-      snap: snapping(event),
+      snap: locked ? snapOn : snapping(event),
       grid,
       walls: walls || [],
       origin: origin || null,
       magnetFeet: snapping(event) ? magnetFeet() : 0,
       endMagnetFeet: endMagnetFeet(),
+      constrain: locked,
     });
   }
 
@@ -1840,7 +1859,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     }
     if (gesture.kind === "wall" || gesture.kind === "room") {
       window.clearTimeout(longTimer);
-      gesture.end = aim(world, event, gesture.start, house.walls);
+      gesture.end = aim(world, event, gesture.start, house.walls, gesture.kind === "wall");
       gesture.end = gesture.kind === "room" ? shapeRoom(gesture.start, gesture.end) : ratioWall(gesture.start, gesture.end, event);
       gesture.moved = true;
       scheduleLive();
@@ -1862,13 +1881,14 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         ? wall.end
         : wall?.start;
       const others = gesture.snapshot.walls.filter((item) => item.id !== gesture.hit.wallId);
-      let snapped = aim(world, event, other || null, others);
+      let snapped = aim(world, event, other || null, others, true);
       // Alignment: unless the end already clicked onto another wall's end, line it up with other things' edges or sizes.
       gesture.alignGuides = [];
       gesture.alignSaid = "";
       const tolerance = alignTolerance(event);
       const onEnd = others.some((item) => [item.start, item.end].some((p) => Math.hypot(p.x - snapped.x, p.y - snapped.y) < 0.01));
-      if (tolerance && !onEnd) {
+      // Shift keeps the end on its 0/45/90° line; alignment would pull it off.
+      if (tolerance && !onEnd && !(event.shiftKey && other)) {
         if (!gesture.alignTargets) {
           const moving = { walls: new Set([gesture.hit.wallId]), rooms: new Set(), pieces: new Set() };
           gesture.alignTargets = alignTargets(gesture.snapshot, moving, { visible: alignVisible });
@@ -2037,7 +2057,10 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         announce(added.warnings?.[0]?.message || "Drag a room at least 2 feet on each side.", false);
       }
     } else if (current.kind === "opening" && current.place?.ok) {
-      const placed = placeOpening(house, current.place.wall.id, catalogItem(), current.place.offset);
+      // A spot that spans wall pieces in one line joins them into one wall first.
+      const base = current.place.run ? mergeRun(house, current.place.run) : house;
+      const wallId = current.place.run ? current.place.run.ids[0] : current.place.wall.id;
+      const placed = placeOpening(base, wallId, catalogItem(), current.place.offset);
       if (placed.createdId) {
         choose({ type: "opening", id: placed.createdId });
         commit(placed.house);
@@ -2445,19 +2468,46 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     return snapping(event) ? grid : 1 / 48;
   }
 
+  /**
+   * Where a new door or window goes: the nearest wall within reach that can
+   * take it. A wall that's too short is skipped for one further away that
+   * fits (it used to win just by being nearest). A wall split into pieces
+   * in one straight line counts as one wall when nothing joins at the seams,
+   * and placing there joins the pieces (`run`). With nowhere to fit, the
+   * nearest wall comes back with ok: false so the ghost shows red.
+   */
   function openingSpot(world, step = grid) {
     const item = catalogItem();
     let best = null;
+    let fallback = null;
     for (const wall of house.walls) {
       if (!visibleWall(wall)) continue;
       const hit = projectOntoWall(world, wall);
       if (!hit || hit.distance > wall.thickness / 2 + magnetRadius()) continue;
+      let spot = null;
       const slid = snapOpeningOffset(wall, house.openings, hit.offset - item.width / 2, item.width, step);
-      if (!best || hit.distance < best.distance) {
-        best = { wall, offset: slid.offset, width: item.width, ok: slid.ok, distance: hit.distance };
+      if (slid.ok) spot = { wall, offset: slid.offset, width: item.width, ok: true, distance: hit.distance };
+      else {
+        const run = inLineRun(house, wall.id);
+        if (run && run.ids.every((id) => visibleWall(house.walls.find((w) => w.id === id)))) {
+          const merged = { ...wall, id: `run:${run.ids.join(",")}`, start: run.start, end: run.end };
+          const mapped = mergedOpenings(run, merged);
+          const runHit = projectOntoWall(world, merged);
+          const slidRun = snapOpeningOffset(merged, mapped, runHit.offset - item.width / 2, item.width, step);
+          if (slidRun.ok) spot = { wall: merged, run, offset: slidRun.offset, width: item.width, ok: true, distance: hit.distance };
+        }
       }
+      if (spot && (!best || spot.distance < best.distance)) best = spot;
+      if (!fallback || hit.distance < fallback.distance) fallback = { wall, offset: slid.offset, width: item.width, ok: false, distance: hit.distance };
     }
-    return best;
+    return best || fallback;
+  }
+
+  /** The openings of an in-line run, moved onto one stand-in wall `merged`. */
+  function mergedOpenings(run, merged) {
+    const joined = mergeRun(house, run);
+    const keep = joined.walls.find((wall) => wall.id === run.ids[0]);
+    return (joined.openings || []).filter((o) => o.wallId === keep?.id).map((o) => ({ ...o, wallId: merged.id }));
   }
 
   /**
@@ -3180,6 +3230,8 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       siteGhosts,
       ghostOpening: (gesture?.kind === "opening" && gesture.place) || hoverPlace ? {
         wallId: (gesture?.place || hoverPlace).wall.id,
+        // A spot across joined pieces has a stand-in wall the plan doesn't hold.
+        wall: (gesture?.place || hoverPlace).run ? (gesture?.place || hoverPlace).wall : null,
         offset: (gesture?.place || hoverPlace).offset,
         width: catalogItem().width,
         ok: (gesture?.place || hoverPlace).ok,
@@ -3724,13 +3776,6 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     return "";
   }
 
-  const GUIDE_STEPS = [
-    { id: "room", label: "Room", next: "Draw a room." },
-    { id: "door", label: "Door", next: "Add a door." },
-    { id: "panel", label: "Panel", next: "Place the breaker panel." },
-    { id: "outlet", label: "Outlet", next: "Add an outlet." },
-    { id: "sink", label: "Sink", next: "Add a kitchen sink." },
-  ];
 
   function guideProgress() {
     if (house.sample || getViewState().guideSkipped || mode !== "build") return null;
