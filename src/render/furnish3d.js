@@ -83,6 +83,31 @@ export function furnishingModel(item) {
       door.rotation.x = Math.PI / 2;
       break;
     }
+    case "desk": {
+      // Natural wood top on four legs, a drawer box under the right side.
+      const top = 0.1;
+      block(W, top, D, 0, H - top, 0, 0xb88b5e);
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) block(0.15, H - top, 0.15, sx * (W / 2 - 0.12), 0, sy * (D / 2 - 0.12), 0x8d6640);
+      block(Math.min(1.25, W * 0.3), 0.5, D - 0.3, W / 2 - Math.min(1.25, W * 0.3) / 2 - 0.15, H - top - 0.5, 0, 0xa77c51);
+      break;
+    }
+    case "chair": {
+      // Seat about 18 in. up, a back at the rear, arms, a post and a 5-star base.
+      const seatY = 1.5;
+      block(W * 0.7, 0.25, D * 0.65, 0, seatY - 0.25, 0.02, 0x6f5644);
+      block(W * 0.66, H - seatY - 0.1, 0.15, 0, seatY + 0.1, -D / 2 + 0.075, 0x6f5644);
+      block(0.12, 0.08, D * 0.45, -W * 0.38, seatY + 0.6, 0, 0x3b3631);
+      block(0.12, 0.08, D * 0.45, W * 0.38, seatY + 0.6, 0, 0x3b3631);
+      block(0.12, 0.6, 0.12, -W * 0.38, seatY, 0, 0x3b3631);
+      block(0.12, 0.6, 0.12, W * 0.38, seatY, 0, 0x3b3631);
+      disc(0.08, seatY - 0.33, 0, 0.08, 0, 0x3b3631);
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2;
+        const leg = add(new THREE.BoxGeometry(W * 0.45, 0.08, 0.1), furnMat(0x3b3631), Math.cos(a) * W * 0.22, 0.04, Math.sin(a) * W * 0.22);
+        leg.rotation.y = -a;
+      }
+      break;
+    }
     case "wardrobe":
       block(W, H, D, 0, 0, 0, 0xb38a5e);
       block(0.03, H * 0.95, 0.03, 0, H * 0.02, D / 2 + 0.01, 0x6e4b32);

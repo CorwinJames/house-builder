@@ -1115,6 +1115,21 @@ export function createPlanView(canvas, initialHouse) {
     } else if (kind === "washer" || kind === "dryer") {
       box(x0, y0, x1, y1, fills[kind]);
       oval(0, 0.1, Math.min(W, D) * 0.33, Math.min(W, D) * 0.33, kind === "washer" ? "#CFE3EC" : "#E8E2D6");
+    } else if (kind === "desk") {
+      box(x0, y0, x1, y1, "#D8B98F");
+      box(x1 - Math.min(1.4, W * 0.3), y0 + 0.08, x1 - 0.08, y1 - 0.08, null);
+      line(x1 - Math.min(1.4, W * 0.3), 0, x1 - 0.08, 0);
+    } else if (kind === "chair") {
+      // Seat, back toward the rear (local −y), and the arms.
+      const r = Math.min(W, D) / 2;
+      oval(0, 0, r * 0.95, r * 0.95, null);
+      ctx.setLineDash([0.15, 0.12]);
+      oval(0, 0, r * 0.95, r * 0.95, null);
+      ctx.setLineDash([]);
+      box(-W * 0.32, -D * 0.3, W * 0.32, D * 0.32, "#B58F6A");
+      box(-W * 0.34, -D * 0.42, W * 0.34, -D * 0.26, "#8E6A4A");
+      box(-W * 0.4, -D * 0.24, -W * 0.33, D * 0.2, "#8E6A4A");
+      box(W * 0.33, -D * 0.24, W * 0.4, D * 0.2, "#8E6A4A");
     } else if (kind === "wardrobe") {
       box(x0, y0, x1, y1, fills.wardrobe);
       line(0, y0, 0, y1);

@@ -162,7 +162,7 @@ const TOOL_HINTS = {
   room: "Drag a rectangle. The south side suggests rammed earth.",
   door: "Pick a size, then drag along a wall.",
   window: "Pick a size, then drag along a wall.",
-  furnish: "Pick a piece, move it near a wall, and click. Its back goes to the wall. R turns it away from walls. Shift-click to keep placing.",
+  furnish: "Pick a piece, move it near a wall, and click. Its back goes to the wall (a desk chair pulls up to the nearest desk instead). R turns it away from walls. Shift-click to keep placing.",
   templates: "Pick a template, move it over the plan, and click to place it. R turns it. Then edit it like anything you drew.",
   column: "Click to place a post. Row: drag along a line and posts go in at the spacing you picked.",
   roof: "Click a roof to pick it. Each building has its own form, ridge, curve, and platform. Clerestory adds a band of high glass between a low roof and a raised one.",
@@ -2320,7 +2320,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (hit.type === "skylight") refreshSkylight(next, item);
     if (hit.type === "furniture" && isFurnishing(item)) {
       const base = (snapshot.furniture || []).find((entry) => entry.id === hit.id) || item;
-      Object.assign(item, furnishPose(next, item.kind, { x: item.x, y: item.y }, base.rotation || 0));
+      Object.assign(item, furnishPose(next, item.kind, { x: item.x, y: item.y }, base.rotation || 0, 3, item.id));
       delete item.wallId;
     }
     return next;
@@ -5039,7 +5039,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const detail = kind === "planLabel"
       ? item.text
       : spec
-        ? `${spec.w} × ${spec.d} in, ${spec.h} in tall. ${spec.note} Drag it to move it; it sits back against the nearest wall. R or the Arrange bar turns it.${item.link ? (item.link.system === "plumbing" ? " It is also its plumbing point, so pipes, code checks, and cost follow it." : " It is also its 240 V outlet, so its circuit and cost follow it.") : ""}`
+        ? `${spec.w} × ${spec.d} in, ${spec.h} in tall. ${spec.note} ${item.kind === "chair" ? "Drag it to move it; near a desk it pulls up to it." : "Drag it to move it; it sits back against the nearest wall."} R or the Arrange bar turns it.${item.link ? (item.link.system === "plumbing" ? " It is also its plumbing point, so pipes, code checks, and cost follow it." : " It is also its 240 V outlet, so its circuit and cost follow it.") : ""}`
         : `${plainPiece(item.kind)}. Drag it on the plan to move it.`;
     const unlinked = spec?.link && !item.link ? " Not against a wall, so it has no plumbing or power point yet." : "";
     const remove = kind === "furniture" ? "Delete furniture" : kind === "siteFeature" ? "Delete this" : "Delete note";
