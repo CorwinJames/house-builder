@@ -109,7 +109,7 @@ assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 
 house.furniture = house.furniture.filter((f) => f.id !== "furn-1");
 syncFurnishings(house);
 assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 1, "deleting the toilet deletes its point");
-assert.equal(FURNISHINGS.length, 12);
+assert.equal(FURNISHINGS.length, 17);
 const free = furnishPose(house, "stove", { x: 500, y: 500 }, 90);
 assert.equal(free.rotation, 90, "away from walls it keeps its turn");
 
@@ -279,3 +279,20 @@ console.log("align snap ok");
   assert.ok(!synced.plumbing.fixtures.some((f) => f.furnitureId === desk.id || f.furnitureId === chair.id), "no plumbing or power points for a desk or chair");
 }
 console.log("desk and chair ok");
+
+// Sauna, cool cupboard, and lamp.
+{
+  const doc = decorateHouse(structuredClone(sample));
+  for (const kind of ["sauna-small", "sauna", "sauna-family", "cool-cupboard"]) {
+    const item = makeFurnishing(doc, kind, { x: 40, y: 30.5 }, 0);
+    assert.ok(Math.abs(((item.rotation % 360) + 360) % 360 - 180) < 1, `${kind} backs onto the north wall`);
+  }
+  assert.deepEqual([makeFurnishing(doc, "sauna", { x: 0, y: 0 }, 0).width, makeFurnishing(doc, "sauna", { x: 0, y: 0 }, 0).depth], [6, 4]);
+  assert.deepEqual([makeFurnishing(doc, "sauna-family", { x: 0, y: 0 }, 0).width, makeFurnishing(doc, "sauna-family", { x: 0, y: 0 }, 0).depth], [8, 6]);
+  assert.deepEqual([makeFurnishing(doc, "cool-cupboard", { x: 0, y: 0 }, 0).width, makeFurnishing(doc, "cool-cupboard", { x: 0, y: 0 }, 0).depth], [12, 4]);
+  const lamp = makeFurnishing(doc, "lamp", { x: 40, y: 30.5 }, 25);
+  assert.deepEqual([lamp.x, lamp.y, lamp.rotation], [40, 30.5, 25], "a lamp stands where it is put, even by a wall");
+  const synced = syncFurnishings({ ...structuredClone(doc), furniture: [...doc.furniture, lamp, makeFurnishing(doc, "sauna", { x: 40, y: 30.5 }, 0)] });
+  assert.ok(!synced.electrical.devices.some((d) => d.furnitureId) || synced.electrical.devices.every((d) => !["lamp", "sauna"].includes(synced.furniture.find((f) => f.id === d.furnitureId)?.kind)), "no power point for a lamp or a wood-fired sauna");
+}
+console.log("sauna, cool cupboard, lamp ok");

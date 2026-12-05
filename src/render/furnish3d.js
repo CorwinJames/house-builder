@@ -108,6 +108,50 @@ export function furnishingModel(item) {
       }
       break;
     }
+    case "sauna":
+    case "sauna-small":
+    case "sauna-family": {
+      // Cedar box with a door gap on the front, benches at the back, and a
+      // wood stove by the door with its chimney running up out of the top.
+      const t = 0.17;
+      const cedar = 0xc9965f;
+      block(W, H, t, 0, 0, -D / 2 + t / 2, cedar);
+      block(t, H, D, -W / 2 + t / 2, 0, 0, cedar);
+      block(t, H, D, W / 2 - t / 2, 0, 0, cedar);
+      const door = Math.min(2, W * 0.4);
+      block(0.3, H, t, -W / 2 + 0.15, 0, D / 2 - t / 2, cedar);
+      block(W - 0.3 - door - 0.3, H, t, (-W / 2 + 0.3 + door + W / 2) / 2, 0, D / 2 - t / 2, cedar);
+      block(door, H - 6.5, t, -W / 2 + 0.3 + door / 2, 6.5, D / 2 - t / 2, cedar);
+      block(W - 2 * t, t, D - 2 * t, 0, H - t, 0, cedar);
+      const bench = Math.min(1.75, (D - 2 * t) * 0.45);
+      block(W - 2 * t, 0.15, bench, 0, 1.5, -D / 2 + t + bench / 2, 0xd5a877);
+      if (item.kind === "sauna-family") block(W - 2 * t, 0.15, 1.25, 0, 3, -D / 2 + t + bench + 0.625, 0xd5a877);
+      const stove = Math.min(1.5, W * 0.3);
+      const sx = W / 2 - t - stove / 2;
+      const sz = D / 2 - t - stove / 2;
+      block(stove, 2.5, stove, sx, 0, sz, 0x55504a);
+      disc(stove * 0.22, H - 2.5, sx, 2.5, sz, 0x2e2a26);
+      break;
+    }
+    case "lamp": {
+      // Round base, a thin pole, and a drum shade at the top.
+      disc(Math.min(W, D) * 0.36, 0.1, 0, 0, 0, 0x6b5a48);
+      disc(0.04, H - 1.1, 0, 0.1, 0, 0x6b5a48);
+      disc(Math.min(W, D) / 2, 0.9, 0, H - 1.0, 0, 0xf2e2b6);
+      break;
+    }
+    case "cool-cupboard": {
+      // A small vented room: walls, a door on the front, mesh shelves, a flue up through the top.
+      const t = 0.2;
+      const panel = 0xcfe0e6;
+      block(W, H, t, 0, 0, -D / 2 + t / 2, panel);
+      block(t, H, D, -W / 2 + t / 2, 0, 0, panel);
+      block(t, H, D, W / 2 - t / 2, 0, 0, panel);
+      block(W - 2.6, H, t, 1.3, 0, D / 2 - t / 2, panel);
+      for (const y of [1.5, 3, 4.5, 6]) block(W - 2 * t, 0.06, 1.2, 0, y, -D / 2 + t + 0.6, 0x9fb8c2);
+      disc(0.5, 1, W / 2 - t - 0.6, H - 1, D / 2 - t - 0.6, 0x9fb8c2);
+      break;
+    }
     case "wardrobe":
       block(W, H, D, 0, 0, 0, 0xb38a5e);
       block(0.03, H * 0.95, 0.03, 0, H * 0.02, D / 2 + 0.01, 0x6e4b32);
