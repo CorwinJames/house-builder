@@ -109,7 +109,7 @@ assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 
 house.furniture = house.furniture.filter((f) => f.id !== "furn-1");
 syncFurnishings(house);
 assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 1, "deleting the toilet deletes its point");
-assert.equal(FURNISHINGS.length, 10);
+assert.equal(FURNISHINGS.length, 12);
 const free = furnishPose(house, "stove", { x: 500, y: 500 }, 90);
 assert.equal(free.rotation, 90, "away from walls it keeps its turn");
 
@@ -259,3 +259,23 @@ console.log("align ok");
   assert.ok(!alignTargets(doc, set).some((t) => t.name === room.name));
 }
 console.log("align snap ok");
+
+// Desk and desk chair: the desk backs onto a wall; the chair pulls up to it.
+{
+  const doc = decorateHouse(structuredClone(sample));
+  const desk = makeFurnishing(doc, "desk", { x: 40, y: 30.5 }, 0);
+  assert.equal(desk.width, 5);
+  assert.equal(desk.depth, 2.5);
+  assert.ok(Math.abs(((desk.rotation % 360) + 360) % 360 - 180) < 1, "desk backs onto the north wall, facing south");
+  doc.furniture.push(desk);
+  const chair = makeFurnishing(doc, "chair", { x: 41, y: 27 }, 0);
+  assert.equal(chair.x, desk.x, "chair centred on the desk");
+  assert.ok(chair.y < desk.y - desk.depth / 2 + 0.6 && chair.y > desk.y - desk.depth - 1.5, "chair in front of the desk");
+  assert.ok(Math.abs(((chair.rotation - desk.rotation) % 360 + 360) % 360 - 180) < 1, "chair faces the desk");
+  const loose = makeFurnishing(doc, "chair", { x: 30, y: 12 }, 30);
+  assert.deepEqual([loose.x, loose.y, loose.rotation], [30, 12, 30], "away from desks the chair stays where it is put");
+  doc.furniture.push(chair, loose);
+  const synced = syncFurnishings(structuredClone(doc));
+  assert.ok(!synced.plumbing.fixtures.some((f) => f.furnitureId === desk.id || f.furnitureId === chair.id), "no plumbing or power points for a desk or chair");
+}
+console.log("desk and chair ok");

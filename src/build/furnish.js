@@ -20,6 +20,8 @@ const SIZES = {
   wayfairBath: { name: "Wayfair: Bathroom layout dimensions", url: "https://www.wayfair.com/sca/ideas-and-advice/rooms/bathroom-layout-dimensions-your-guide-to-bathroom-space-planning-T808" },
   showerSize: { name: "Wayfair Canada: Bathroom space planning (shower 36 × 36 in.)", url: "https://www.wayfair.ca/sca/ideas-and-advice/rooms/bathroom-space-planning-guidelines-T808" },
   itemfits: { name: "ItemFits: Furniture and appliance dimensions", url: "https://itemfits.com/blog/furniture-dimensions-database-standard-sizes" },
+  desk: { name: "Upgraded Home: standard desk dimensions (29–30 in. tall; 48, 60, or 72 in. wide; 24, 30, or 36 in. deep)", url: "https://upgradedhome.com/desk-dimensions/" },
+  chair: { name: "HON Volt task chair: 25 3/4 × 25 3/4 in., 35 3/4–40 in. tall, seat 18–22 1/4 in. high", url: "https://shop.benco.com/Product/4295-121/hon-volt-black-task-chair-with-swivel-base" },
   cabinets: { name: "Epic Home Ideas: base cabinets 24 in. deep, 34½–36 in. tall", url: "https://www.epichomeideas.com/?p=6203" },
 };
 
@@ -35,6 +37,8 @@ export const FURNISHINGS = [
   { kind: "fridge", group: "Kitchen", name: "Fridge", icon: "🧊", w: 36, d: 32, h: 70, link: null, source: "itemfits", note: "Standard fridge 30–36 in. wide, 30–35 in. deep, 65–71 in. tall." },
   { kind: "washer", group: "Laundry", name: "Washing machine", icon: "🌀", w: 27, d: 30, h: 38, link: { system: "plumbing", kind: "washer" }, source: "itemfits", note: "27 in. wide, 27–32 in. deep, 36–42 in. tall." },
   { kind: "dryer", group: "Laundry", name: "Dryer", icon: "♨", w: 27, d: 30, h: 38, link: { system: "electrical", kind: "dryer" }, source: "itemfits", note: "27 in. wide, 27–32 in. deep, 36–42 in. tall." },
+  { kind: "desk", group: "Office", name: "Desk", icon: "🖥", w: 60, d: 30, h: 30, link: null, source: "desk", note: "60 in. wide, 30 in. deep, 30 in. tall: the middle of the common sizes. Sits against a wall." },
+  { kind: "chair", group: "Office", name: "Desk chair", icon: "🪑", w: 26, d: 26, h: 38, link: null, source: "chair", note: "About 26 × 26 in. with arms and a 5-star base, seat 18 in. high, back to 38 in. Near a desk it pulls up to the desk; elsewhere it stands where you put it." },
   { kind: "wardrobe", group: "Bedroom", name: "Wardrobe", icon: "🚪", w: 42, d: 24, h: 72, link: null, source: "itemfits", note: "Armoire or wardrobe 36–48 in. wide, 20–24 in. deep, 60–72 in. tall." },
 ];
 
@@ -83,9 +87,10 @@ function wallFace(house, point, reach) {
  * it stays on it. Away from walls it keeps `rotation`.
  * Returns { x, y, rotation, wallId }.
  */
-export function furnishPose(house, kind, point, rotation = 0, reach = 3) {
+export function furnishPose(house, kind, point, rotation = 0, reach = 3, ignoreId = null) {
   const spec = furnishing(kind);
   if (!spec) return { x: point.x, y: point.y, rotation, wallId: null };
+  if (kind === "chair") return chairPose(house, point, rotation, ignoreId);
   const width = inch(spec.w);
   const depth = inch(spec.d);
   const face = wallFace(house, point, reach + depth / 2);
@@ -101,6 +106,32 @@ export function furnishPose(house, kind, point, rotation = 0, reach = 3) {
 
 function round(value) {
   return Math.round(value * 1000) / 1000;
+}
+
+/**
+ * A chair pulls up to the nearest desk within 4 ft of the pointer, centred on
+ * the desk's front, facing it, with the seat about 6 in. under the desk edge.
+ * Away from desks it stays where it is put, turned by R, not against a wall.
+ */
+function chairPose(house, point, rotation, ignoreId) {
+  const chair = furnishing("chair");
+  const chairDepth = inch(chair.d);
+  let best = null;
+  for (const desk of house?.furniture || []) {
+    if (desk.kind !== "desk" || desk.id === ignoreId) continue;
+    const rad = ((desk.rotation || 0) * Math.PI) / 180;
+    // The desk's front direction (its local +y) in plan.
+    const fx = -Math.sin(rad);
+    const fy = Math.cos(rad);
+    const reachOut = (desk.depth || 2.5) / 2 + chairDepth / 2 - 0.5;
+    const x = desk.x + fx * reachOut;
+    const y = desk.y + fy * reachOut;
+    const distance = Math.hypot(point.x - x, point.y - y);
+    if (distance > 4) continue;
+    if (!best || distance < best.distance) best = { x, y, rotation: ((desk.rotation || 0) + 180) % 360, distance };
+  }
+  if (best) return { x: round(best.x), y: round(best.y), rotation: round(best.rotation), wallId: null };
+  return { x: round(point.x), y: round(point.y), rotation, wallId: null };
 }
 
 /** A new furnishing as a furniture record. */
