@@ -25,7 +25,7 @@ import { skylightFootprint } from "../build/skylights.js";
 import { foldingPanels } from "../build/catalog.js";
 import { awningPieces } from "../build/awnings.js";
 import { platformRect, roofFootprints, roofLines } from "../build/roofShape.js";
-import { isFurnishing } from "../build/furnish.js";
+import { DINING_LENGTHS, diningChairs, isFurnishing } from "../build/furnish.js";
 import { imageCorners } from "../build/images.js";
 import { clerestoryBox, clerestoryGeometry } from "../build/clerestory.js";
 import { plainFeet } from "../build/angle.js";
@@ -1144,6 +1144,37 @@ export function createPlanView(canvas, initialHouse) {
       // Door gap on the front, left of the stove.
       ctx.fillStyle = "#EDD5B5";
       ctx.fillRect(x0 + wallT + 0.3, y1 - wallT - 0.01, Math.min(2, W * 0.4), wallT + 0.02);
+    } else if (kind.startsWith("bed-")) {
+      // Head at the back (local −y): pillows, then a folded-back blanket.
+      box(x0, y0, x1, y1, "#F7F3EC");
+      const pillows = W >= 4 ? 2 : 1;
+      const pw = (W - 0.4 - (pillows - 1) * 0.2) / pillows;
+      for (let i = 0; i < pillows; i += 1) box(x0 + 0.2 + i * (pw + 0.2), y0 + 0.2, x0 + 0.2 + i * (pw + 0.2) + pw, y0 + 1.25, "#FFFFFF");
+      box(x0, y0 + 1.9, x1, y1, "#DCCAB2");
+      line(x0, y0 + 2.4, x1, y0 + 2.4);
+    } else if (kind.startsWith("sofa-")) {
+      // Back along the wall (local −y), arms at each end, one cushion per seat.
+      const seats = Number(kind.slice(5)) || 3;
+      box(x0, y0, x1, y1, "#B9A68E");
+      box(x0, y0, x1, y0 + 0.6, "#9E8B73");
+      box(x0, y0, x0 + 0.5, y1, "#9E8B73");
+      box(x1 - 0.5, y0, x1, y1, "#9E8B73");
+      const cw = (W - 1) / seats;
+      for (let i = 0; i < seats; i += 1) box(x0 + 0.5 + i * cw, y0 + 0.6, x0 + 0.5 + (i + 1) * cw, y1, "#C9B89F");
+    } else if (kind.startsWith("dining-")) {
+      // The table in the middle, its chairs around it facing in.
+      const seats = Number(kind.slice(7)) || 6;
+      const L = (DINING_LENGTHS[seats] || 72) / 12;
+      const T = 40 / 12;
+      box(-L / 2, -T / 2, L / 2, T / 2, "#C79A6B");
+      for (const chair of diningChairs(seats)) {
+        ctx.save();
+        ctx.translate(chair.x, chair.y);
+        ctx.rotate((chair.facing * Math.PI) / 180);
+        box(-0.75, -0.8, 0.75, 0.7, "#E2C9A6");
+        box(-0.8, -0.8, -0.6, 0.8, "#8E6A4A");
+        ctx.restore();
+      }
     } else if (kind === "lamp") {
       // Seen from above: the shade, the bulb, and the base under it.
       const r = Math.min(W, D) / 2;

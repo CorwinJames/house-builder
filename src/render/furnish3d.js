@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { furnishingHeight } from "../build/furnish.js";
+import { DINING_LENGTHS, diningChairs, furnishingHeight } from "../build/furnish.js";
 
 const FURN_MATS = {};
 function furnMat(color, opacity = 1) {
@@ -35,7 +35,40 @@ export function furnishingModel(item) {
   const back = -D / 2;
   const white = 0xf6f6f2;
   const steel = 0xc9cdd1;
-  switch (item.kind) {
+  const kindName = item.kind || "";
+  if (kindName.startsWith("bed-")) {
+    // Frame, mattress, pillows at the head (back), a headboard.
+    block(W, 0.9, D, 0, 0, 0, 0x8d6640);
+    block(W - 0.1, 0.8, D - 0.1, 0, 0.9, 0, 0xf4efe6);
+    const pillows = W >= 4 ? 2 : 1;
+    const pw = (W - 0.4 - (pillows - 1) * 0.2) / pillows;
+    for (let i = 0; i < pillows; i += 1) block(pw, 0.3, 1, -W / 2 + 0.2 + pw / 2 + i * (pw + 0.2), 1.7, back + 0.7, 0xffffff);
+    block(W - 0.1, 0.1, D - 2, 0, 1.7, back + 1 + (D - 2) / 2, 0xd8c4a8);
+    block(W, H - 0.1, 0.2, 0, 0, back + 0.1, 0x8d6640);
+  } else if (kindName.startsWith("sofa-")) {
+    const seats = Number(kindName.slice(5)) || 3;
+    block(W, 1.4, D, 0, 0, 0, 0x9e8b73);
+    block(W, H - 1.4, 0.6, 0, 1.4, back + 0.3, 0x9e8b73);
+    block(0.5, 0.75, D, -W / 2 + 0.25, 1.4, 0, 0x9e8b73);
+    block(0.5, 0.75, D, W / 2 - 0.25, 1.4, 0, 0x9e8b73);
+    const cw = (W - 1) / seats;
+    for (let i = 0; i < seats; i += 1) block(cw - 0.05, 0.3, D - 0.7, -W / 2 + 0.5 + cw * (i + 0.5), 1.4, back + 0.6 + (D - 0.7) / 2, 0xc9b89f);
+  } else if (kindName.startsWith("dining-")) {
+    // Table top on four legs; chairs with a seat and a back, facing the table.
+    const seats = Number(kindName.slice(7)) || 6;
+    const L = (DINING_LENGTHS[seats] || 72) / 12;
+    const T = 40 / 12;
+    block(L, 0.15, T, 0, 2.35, 0, 0xc79a6b);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) block(0.2, 2.35, 0.2, sx * (L / 2 - 0.25), 0, sy * (T / 2 - 0.25), 0x8d6640);
+    for (const chair of diningChairs(seats)) {
+      const a = (chair.facing * Math.PI) / 180;
+      const bx = chair.x - Math.cos(a) * 0.7;
+      const by = chair.y - Math.sin(a) * 0.7;
+      block(1.5, 0.12, 1.5, chair.x, 1.45, chair.y, 0xe2c9a6);
+      block(Math.abs(Math.cos(a)) > 0.5 ? 0.12 : 1.5, 1.4, Math.abs(Math.cos(a)) > 0.5 ? 1.5 : 0.12, bx, 1.57, by, 0x8e6a4a);
+      for (const [lx, ly] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) block(0.1, 1.45, 0.1, chair.x + lx, 0, chair.y + ly, 0x8e6a4a);
+    }
+  } else switch (item.kind) {
     case "toilet": {
       const tank = Math.min(0.75, D * 0.28);
       block(W * 0.9, H, tank, 0, 0, back + tank / 2, white);

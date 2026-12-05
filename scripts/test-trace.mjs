@@ -109,7 +109,7 @@ assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 
 house.furniture = house.furniture.filter((f) => f.id !== "furn-1");
 syncFurnishings(house);
 assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 1, "deleting the toilet deletes its point");
-assert.equal(FURNISHINGS.length, 17);
+assert.equal(FURNISHINGS.length, 32);
 const free = furnishPose(house, "stove", { x: 500, y: 500 }, 90);
 assert.equal(free.rotation, 90, "away from walls it keeps its turn");
 
@@ -296,3 +296,28 @@ console.log("desk and chair ok");
   assert.ok(!synced.electrical.devices.some((d) => d.furnitureId) || synced.electrical.devices.every((d) => !["lamp", "sauna"].includes(synced.furniture.find((f) => f.id === d.furnitureId)?.kind)), "no power point for a lamp or a wood-fired sauna");
 }
 console.log("sauna, cool cupboard, lamp ok");
+
+// Dining tables come with chairs; sofas and beds in real sizes.
+{
+  const { diningChairs, diningSpec, DINING_SEATS } = await import("../src/build/furnish.js");
+  for (const seats of DINING_SEATS) {
+    const chairs = diningChairs(seats);
+    assert.equal(chairs.length, seats, `${seats} chairs for ${seats} seats`);
+    const spec = diningSpec(seats);
+    for (const c of chairs) assert.ok(Math.abs(c.x) <= spec.w / 24 + 1e-9 && Math.abs(c.y) <= spec.d / 24 + 1e-9, `chair inside the ${seats}-seat footprint`);
+  }
+  assert.equal(diningSpec(8).table.length, 84);
+  assert.equal(diningSpec(12).table.length, 120);
+  const doc = decorateHouse(structuredClone(sample));
+  const table = makeFurnishing(doc, "dining-8", { x: 40, y: 12 }, 15);
+  assert.deepEqual([table.x, table.y, table.rotation], [40, 12, 15], "a dining set stands where it is put");
+  const sizes = Object.fromEntries(["bed-queen", "bed-cal-queen", "bed-cal-king", "bed-king", "bed-twin", "sofa-2", "sofa-3", "sofa-4"].map((k) => { const f = makeFurnishing(doc, k, { x: 0, y: 0 }, 0); return [k, [f.width * 12, f.depth * 12].map((v) => Math.round(v))]; }));
+  assert.deepEqual(sizes["bed-cal-queen"], [60, 84], "California queen: a queen's width, a California king's length");
+  assert.deepEqual(sizes["bed-queen"], [60, 80]);
+  assert.deepEqual(sizes["bed-cal-king"], [72, 84]);
+  assert.deepEqual(sizes["bed-king"], [76, 80]);
+  assert.deepEqual(sizes["sofa-3"], [84, 35]);
+  const bed = makeFurnishing(doc, "bed-cal-queen", { x: 40, y: 30.5 }, 0);
+  assert.ok(Math.abs(((bed.rotation % 360) + 360) % 360 - 180) < 1, "a bed's head goes to the north wall");
+}
+console.log("dining sets, sofas, beds ok");
