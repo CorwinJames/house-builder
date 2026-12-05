@@ -108,7 +108,19 @@ import {
 
 const DOC_KEY = "house-builder.document.v2";
 const ajv = new Ajv({ allErrors: true, strict: false });
-const validate = ajv.compile(schema);
+const strictCheck = ajv.compile(schema);
+// A second checker drops fields the schema doesn't know (a stray field from an
+// older or newer version), so one extra field never makes a whole plan unreadable.
+const repairCheck = new Ajv({ allErrors: true, strict: false, removeAdditional: true }).compile(schema);
+let lastRepairs = 0;
+function validate(doc) {
+  lastRepairs = 0;
+  if (strictCheck(doc)) return true;
+  const extra = (strictCheck.errors || []).filter((error) => error.keyword === "additionalProperties").length;
+  if (!extra || !repairCheck(doc)) return false;
+  lastRepairs = extra;
+  return true;
+}
 
 const TOOLS = [
   { id: "select", label: "Select", icon: "↖", tip: "Click a wall, room, or part" },
@@ -196,6 +208,7 @@ const GUIDE_STEPS = [
 
 export function attachEditor({ plan, model, sample, getViewState, patchViewState, onChange, onDocument }) {
   const saved = readSaved();
+  const startRepairs = saved.fromSave ? lastRepairs : 0;
   let house = saved.doc;
   let fromSave = saved.fromSave;
   const past = [];
@@ -913,16 +926,35 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
 
   refreshWarnings();
   pushViews();
+  if (startRepairs) window.setTimeout(() => announce(repairText(startRepairs), false), 0);
+
+  function repairText(count) {
+    return `This plan had ${count === 1 ? "a field" : `${count} fields`} the app doesn't use, such as one an earlier bug wrote onto new windows. ${count === 1 ? "It was" : "They were"} dropped so the plan opens; nothing you drew changed.`;
+  }
 
   function readSaved() {
     try {
       const raw = localStorage.getItem(DOC_KEY);
       if (!raw) return { doc: decorateHouse(sample), fromSave: false };
       const decorated = decorateHouse(JSON.parse(raw));
-      if (!validate(decorated)) return { doc: decorateHouse(sample), fromSave: false };
+      if (!validate(decorated)) {
+        keepUnreadable(raw);
+        return { doc: decorateHouse(sample), fromSave: false };
+      }
       return { doc: decorated, fromSave: true };
     } catch {
+      keepUnreadable(localStorage.getItem(DOC_KEY));
       return { doc: decorateHouse(sample), fromSave: false };
+    }
+  }
+
+  /** A saved plan that won't open is copied aside first, so a later save can't write over it. */
+  function keepUnreadable(raw) {
+    if (!raw) return;
+    try {
+      localStorage.setItem(`${DOC_KEY}.unreadable`, raw);
+    } catch {
+      // The browser store is full; the original stays under DOC_KEY until the next save.
     }
   }
 
@@ -6123,6 +6155,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
           publish();
           return;
         }
+        const repairs = lastRepairs;
         past.push(house);
         future.length = 0;
         house = decorated;
@@ -6135,6 +6168,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         publish();
         plan.fit();
         model.frameHouse?.();
+        if (repairs) announce(repairText(repairs), false);
         onDocument?.("import");
       } catch {
         warnings = [{ id: "import", severity: "warn", message: "That file isn't JSON this app can read.", target: null }];
@@ -6183,6 +6217,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       return false;
     }
     if (!validate(decorated)) return false;
+    const repairs = lastRepairs;
     past.push(house);
     undoNotes.push(keepView ? "a code-check fix" : "opening a saved plan");
     redoNotes.length = 0;
@@ -6202,6 +6237,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     }
     refreshWarnings();
     pushViews();
+    if (repairs) announce(repairText(repairs), false);
     return true;
   }
 

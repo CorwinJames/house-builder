@@ -41,6 +41,15 @@ const all = applyEdits(base, review.edits);
 assert.deepEqual(reviewHouse(all).edits.map((e) => e.id), [], "accepting all leaves nothing");
 assert.ok(all.walls.filter((w) => w.assemblyId === "hempcrete-exterior-thick").length >= 6, "outside walls are R-40");
 assert.equal(all.energy.ceilingR, 60);
+// Every accepted edit still makes a file the app can open (south glass once added
+// a phase field to windows, which made Sophie's saved plan unreadable).
+assert.ok(validate(decorateHouse(structuredClone(all))), `accepted edits match the schema: ${JSON.stringify(validate.errors?.slice(0, 2))}`);
+for (const edit of review.edits) assert.ok(validate(decorateHouse(edit.apply(base))), `${edit.id} matches the schema: ${JSON.stringify(validate.errors?.slice(0, 2))}`);
+const bare = structuredClone(base);
+bare.openings = bare.openings.filter((o) => o.type !== "window");
+const southGlass = reviewHouse(bare).edits.find((e) => e.id === "south-glass");
+assert.ok(southGlass, "a plan with no windows is offered south glass");
+assert.ok(validate(decorateHouse(southGlass.apply(bare))), `south glass matches the schema: ${JSON.stringify(validate.errors?.slice(0, 2))}`);
 // Each edit alone also clears itself.
 for (const edit of review.edits) assert.ok(!reviewHouse(edit.apply(base)).edits.some((e) => e.id === edit.id), `${edit.id} clears itself`);
 // Notes are advice with sources.
