@@ -72,6 +72,8 @@ export function attachCosts({ getHouse, getPhase, getSelection, setDiy, setPhase
     chip.querySelector("#cost-figure").textContent = formatMoney(phase === "phase1" ? report.phase1Total : report.fullTotal);
     chip.querySelector("#cost-note").textContent = report.unpricedCount ? `${report.unpricedCount} unpriced` : "all priced";
     chip.title = `Phase 1 ${formatMoney(report.phase1Total)}. Full house ${formatMoney(report.fullTotal)}. ${report.unpricedCount} items still need a price.`;
+    // The materials list is rebuilt only while it's open (opening it paints it).
+    if (!dialog.open) return;
 
     const focused = selection?.type === "wall" || selection?.type === "room"
       ? costReport(house, {

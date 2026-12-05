@@ -110,6 +110,7 @@ export function createPlanView(canvas, initialHouse) {
     const phone = window.matchMedia("(max-width: 860px)").matches;
     if (!phone || !frame || !viewport) {
       if (phoneLocked) {
+        sizeCache = null;
         frame?.style.removeProperty("width");
         frame?.style.removeProperty("height");
         canvas.style.removeProperty("width");
@@ -118,6 +119,7 @@ export function createPlanView(canvas, initialHouse) {
       }
       return;
     }
+    sizeCache = null;
     frame.style.width = "100%";
     canvas.style.width = "100%";
     const w = Math.min(viewport.clientWidth, window.innerWidth);
@@ -131,9 +133,23 @@ export function createPlanView(canvas, initialHouse) {
     phoneLocked = true;
   }
 
+  // Reading clientWidth makes the browser finish layout first; doing it for
+  // every point drawn made each frame wait (Firefox flagged the tab as slow).
+  // The size is read once and kept until the canvas is resized.
+  let sizeCache = null;
   function size() {
-    return { w: canvas.clientWidth, h: canvas.clientHeight };
+    if (!sizeCache) sizeCache = { w: canvas.clientWidth, h: canvas.clientHeight };
+    return sizeCache;
   }
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      sizeCache = null;
+      requestRender();
+    }).observe(canvas);
+  }
+  window.addEventListener("resize", () => {
+    sizeCache = null;
+  });
 
   function worldToScreen(x, y) {
     const { w, h } = size();
@@ -524,8 +540,13 @@ export function createPlanView(canvas, initialHouse) {
    * their fills, so only the outside edge of the joined shape stays visible.
    * Later wings are see-through, so they keep their own dashed outlines.
    */
+  // Wall joints compare every wall end with every wall; they only change
+  // when the walls do, so they are worked out once per set of walls.
+  let jointCache = { source: null, key: "", joints: null };
   function drawWalls(walls) {
-    const joints = wallJoints(walls);
+    const key = walls.map((wall) => wall.id).join(",");
+    if (jointCache.source !== house.walls || jointCache.key !== key) jointCache = { source: house.walls, key, joints: wallJoints(walls) };
+    const joints = jointCache.joints;
     const solid = [];
     const later = [];
     for (const wall of walls) {
@@ -927,6 +948,12 @@ export function createPlanView(canvas, initialHouse) {
   /** Skylights: overhead glass, drawn dashed with the usual cross. */
   /** Pictures under the plan, at their size, turn, and see-through setting. */
   const pictureCache = new Map();
+  /** Forget pictures that were deleted from the plan. */
+  function prunePictures() {
+    if (!pictureCache.size) return;
+    const live = new Set((house.images || []).map((item) => item.id));
+    for (const id of pictureCache.keys()) if (!live.has(id)) pictureCache.delete(id);
+  }
   function pictureFor(item) {
     const key = `${item.src.length}:${item.src.slice(-48)}`;
     let entry = pictureCache.get(item.id);
@@ -3135,7 +3162,8 @@ export function createPlanView(canvas, initialHouse) {
     },
     setHouse(next, options) {
       house = next;
-      if (!options?.silent) render();
+      prunePictures();
+      if (!options?.silent) requestRender();
     },
     setBayGrid(feet) {
       bayGrid = Number(feet) || 0;
@@ -3143,7 +3171,7 @@ export function createPlanView(canvas, initialHouse) {
     },
     setOverlay(next, options) {
       overlay = next;
-      if (!options?.silent) render();
+      if (!options?.silent) requestRender();
     },
     setBuildHooks(hooks) {
       buildHooks = hooks;

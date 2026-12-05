@@ -449,6 +449,8 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     past.length = 0;
     future.length = 0;
     fromSave = false;
+    window.clearTimeout(saveTimer);
+    saveTimer = 0;
     localStorage.removeItem(DOC_KEY);
     house = decorateHouse(sample);
     choose(null);
@@ -2548,7 +2550,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     // Forget clips to walls that were deleted or cut apart.
     if (Array.isArray(next.joins)) next = pruneJoins(cloneHouse(next));
     const previous = baseline || house;
-    if (JSON.stringify(previous) === JSON.stringify(next)) {
+    if (sameDocument(previous, next)) {
       house = previous;
       refreshWarnings();
       pushViews();
@@ -2576,6 +2578,15 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     pushViews();
     onDocument?.("edit");
     return true;
+  }
+
+  // Long strings (picture data) are compared by length and ending, so a
+  // plan with pictures isn't serialized in full twice on every edit.
+  function docKey(doc) {
+    return JSON.stringify(doc, (key, value) => (typeof value === "string" && value.length > 4096 ? `\u0000${value.length}:${value.slice(-256)}` : value));
+  }
+  function sameDocument(a, b) {
+    return a === b || docKey(a) === docKey(b);
   }
 
   function selectionExists(sel, doc) {
@@ -3079,7 +3090,21 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
 
   /** Save on this device. Pictures can fill the browser's store; say so instead of failing quietly. */
   let storeFullTold = false;
+  // Saving writes the whole plan (pictures too) to the browser store, which
+  // blocks the page. It waits until edits pause, and always runs before the
+  // page closes or hides.
+  let saveTimer = 0;
   function saveLocal() {
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveLocalNow, 400);
+  }
+  window.addEventListener("pagehide", () => saveTimer && saveLocalNow());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && saveTimer) saveLocalNow();
+  });
+  function saveLocalNow() {
+    window.clearTimeout(saveTimer);
+    saveTimer = 0;
     try {
       localStorage.setItem(DOC_KEY, JSON.stringify(house));
       storeFullTold = false;

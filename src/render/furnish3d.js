@@ -4,7 +4,10 @@ import { furnishingHeight } from "../build/furnish.js";
 const FURN_MATS = {};
 function furnMat(color, opacity = 1) {
   const key = `${color}:${opacity}`;
-  if (!FURN_MATS[key]) FURN_MATS[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.55, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+  if (!FURN_MATS[key]) {
+    FURN_MATS[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.55, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+    FURN_MATS[key].userData.shared = true; // kept across rebuilds
+  }
   return FURN_MATS[key];
 }
 

@@ -46,6 +46,8 @@ export function createView3d(canvas, initialHouse) {
     return failedView(String(error));
   }
   if (!renderer.getContext()) return failedView("WebGL is not available in this browser.");
+  // Lets the memory checks read renderer.info in a dev build.
+  if (import.meta.env?.DEV) window.__houseRenderer = renderer;
 
   renderer.setPixelRatio(pixelCap(canvas));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -133,7 +135,7 @@ export function createView3d(canvas, initialHouse) {
   scene.add(fullSlab);
 
   const materials = createMaterials();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8d5a32, roughness: 0.72 });
+  const wood = share(new THREE.MeshStandardMaterial({ color: 0x8d5a32, roughness: 0.72 }));
   let cutaway = false;
   let editing = false;
   let buildHooks = null;
@@ -378,6 +380,19 @@ export function createView3d(canvas, initialHouse) {
   };
   controls.addEventListener("change", requestRender);
 
+  // The canvas size, read once and refreshed when it changes, so the frame
+  // loop doesn't make the browser finish layout 60 times a second.
+  let viewSize = null;
+  const sizeNow = () => viewSize || (viewSize = { w: canvas.clientWidth, h: canvas.clientHeight });
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      viewSize = null;
+      needsRender = true;
+    }).observe(canvas);
+  } else {
+    window.addEventListener("resize", () => (viewSize = null));
+  }
+
   function tick(now = performance.now()) {
     frameId = requestAnimationFrame(tick);
     if (walk.on) {
@@ -408,7 +423,8 @@ export function createView3d(canvas, initialHouse) {
       }
     }
     const eased = controls.update();
-    const shown = canvas.clientWidth >= 2 && canvas.clientHeight >= 2;
+    const { w: shownW, h: shownH } = sizeNow();
+    const shown = shownW >= 2 && shownH >= 2;
     // A house that changed while hidden, or while edits came fast, is built now.
     if (staleHouse && shown && now - lastRebuild >= REBUILD_GAP) flushStale(now);
     if (!needsRender && !eased) return;
@@ -452,6 +468,7 @@ export function createView3d(canvas, initialHouse) {
   }
 
   function resize() {
+    viewSize = null;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     needsRender = true;
@@ -462,10 +479,11 @@ export function createView3d(canvas, initialHouse) {
     renderer.setSize(w, h, false);
   }
 
+  // Every rebuild makes new meshes; free what they used, or the graphics
+  // memory grows with each edit (it reached gigabytes in a long session).
+  // Materials and textures marked shared are kept for the next build.
   function disposeObject(object) {
-    object.traverse((child) => {
-      if (child.geometry) child.geometry.dispose();
-    });
+    disposeTree(object);
   }
 
   function emptyBucket(group) {
@@ -858,11 +876,15 @@ export function createView3d(canvas, initialHouse) {
       if (!editing) editingGesture = false;
     },
     setCutaway(on) {
-      flushStale();
+      // Called on every edit; it rebuilds only when cutaway really changes.
+      // (It used to flush the waiting house too, which rebuilt the hidden
+      // 3D model on every edit in Plan view.)
       const next = !!on;
       if (next === cutaway) return;
       cutaway = next;
-      rebuild(house);
+      const pending = staleHouse;
+      staleHouse = null;
+      rebuild(pending || house);
     },
     setBuildHooks(hooks) {
       buildHooks = hooks;
@@ -927,7 +949,8 @@ export function createView3d(canvas, initialHouse) {
       if (next === house && !staleHouse) return;
       staleHouse = next;
       const now = performance.now();
-      const shown = canvas.clientWidth >= 2 && canvas.clientHeight >= 2;
+      const { w: shownW, h: shownH } = sizeNow();
+      const shown = shownW >= 2 && shownH >= 2;
       if (shown && now - lastRebuild >= REBUILD_GAP) flushStale(now);
     },
     setSelected(id) {
@@ -1102,6 +1125,34 @@ function rammedEarthTexture() {
   return texture;
 }
 
+/** Mark materials and textures that outlive a rebuild, so disposeTree keeps them. */
+export function share(...items) {
+  for (const item of items.flat()) {
+    if (!item) continue;
+    item.userData = item.userData || {};
+    item.userData.shared = true;
+    if (item.map) share(item.map);
+  }
+  return items[0];
+}
+
+function disposeMaterial(material) {
+  if (!material || material.userData?.shared) return;
+  for (const key of ["map", "alphaMap", "emissiveMap", "normalMap", "roughnessMap"]) {
+    const texture = material[key];
+    if (texture && !texture.userData?.shared) texture.dispose();
+  }
+  material.dispose();
+}
+
+export function disposeTree(object) {
+  object?.traverse?.((child) => {
+    if (child.geometry && !child.geometry.userData?.shared) child.geometry.dispose();
+    if (Array.isArray(child.material)) child.material.forEach(disposeMaterial);
+    else disposeMaterial(child.material);
+  });
+}
+
 function createMaterials() {
   const rammed = rammedEarthTexture();
   const solid = {};
@@ -1156,6 +1207,7 @@ function createMaterials() {
       depthWrite: false,
     });
   }
+  for (const group of [solid, ghost, finishes, finishGhost]) share(Object.values(group));
   return { solid, ghost, finishes, finishGhost };
 }
 
@@ -1264,11 +1316,7 @@ function addPlacedItems(house, buckets) {
 
 function clearGroup(group) {
   for (const child of [...group.children]) {
-    child.traverse((node) => {
-      node.geometry?.dispose();
-      if (node.material?.map) node.material.map.dispose();
-      node.material?.dispose?.();
-    });
+    disposeTree(child);
     group.remove(child);
   }
 }
@@ -1507,8 +1555,11 @@ function buildHouse(house, buckets, futureBuckets, materials, wood, options = {}
 }
 
 const PLATFORM_MATERIAL = new THREE.MeshStandardMaterial({ color: 0xa79f92, roughness: 0.95 });
+share(PLATFORM_MATERIAL);
 const COLUMN_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x6b3a26, roughness: 0.7 });
+share(COLUMN_MATERIAL);
 const COLUMN_BASE_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x9d968b, roughness: 0.95 });
+share(COLUMN_BASE_MATERIAL);
 
 /** Raised stone and earth platforms under buildings that have one: out past the walls, short of the eave line. */
 function addPlatforms(house, parent) {
@@ -1897,7 +1948,9 @@ function buildSlab(house, futureShown) {
 }
 
 const ROOF_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x8c4634, roughness: 0.86, side: THREE.DoubleSide });
+share(ROOF_MATERIAL);
 const GABLE_MATERIAL = new THREE.MeshStandardMaterial({ color: 0xd9cbb0, roughness: 0.92, side: THREE.DoubleSide });
+share(GABLE_MATERIAL);
 
 function buildRoof(house, futureShown) {
   const group = new THREE.Group();
@@ -1951,7 +2004,9 @@ const SKYLIGHT_GLASS = new THREE.MeshStandardMaterial({
   opacity: 0.7,
   side: THREE.DoubleSide,
 });
+share(SKYLIGHT_GLASS);
 const SKYLIGHT_FRAME = new THREE.LineBasicMaterial({ color: 0x2f5d73 });
+share(SKYLIGHT_FRAME);
 
 function skylightShown(item, futureShown) {
   return item.phase !== "future" || futureShown;
@@ -2043,8 +2098,38 @@ function buildAwnings(house) {
 }
 
 const SHAFT_WALL = new THREE.MeshBasicMaterial({ color: 0xf3efe6, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+share(SHAFT_WALL);
 
+// Labels are drawn once per text and reused across rebuilds (each one is a
+// canvas uploaded to the graphics card). The oldest are freed past LABEL_CAP.
+const LABEL_CAP = 400;
+const labelCache = new Map();
 function makeSprite(text, muted = false, options = {}) {
+  const key = `${muted ? 1 : 0}|${text}`;
+  let entry = labelCache.get(key);
+  if (entry) {
+    labelCache.delete(key);
+    labelCache.set(key, entry);
+  } else {
+    entry = drawLabel(text, muted);
+    labelCache.set(key, entry);
+    if (labelCache.size > LABEL_CAP) {
+      const [oldKey, old] = labelCache.entries().next().value;
+      labelCache.delete(oldKey);
+      old.material.map.dispose();
+      old.material.dispose();
+    }
+  }
+  const sprite = new THREE.Sprite(entry.material);
+  const spec = typeof options === "number"
+    ? { priority: options >= 10 ? 1 : 0, px: 28 }
+    : { priority: options.priority ?? 2, px: options.px ?? 32 };
+  sprite.userData.screenLabel = { ...spec, aspect: entry.aspect };
+  sprite.scale.set(6, 1.5, 1);
+  return sprite;
+}
+
+function drawLabel(text, muted) {
   const canvas = document.createElement("canvas");
   const g = canvas.getContext("2d");
   const fontPx = 64;
@@ -2070,15 +2155,8 @@ function makeSprite(text, muted = false, options = {}) {
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }),
-  );
-  const spec = typeof options === "number"
-    ? { priority: options >= 10 ? 1 : 0, px: 28 }
-    : { priority: options.priority ?? 2, px: options.px ?? 32 };
-  sprite.userData.screenLabel = { ...spec, aspect: canvas.width / canvas.height };
-  sprite.scale.set(6, 1.5, 1);
-  return sprite;
+  const material = share(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  return { material, aspect: canvas.width / canvas.height };
 }
 
 function roundRect(g, x, y, w, h, r) {
