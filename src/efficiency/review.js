@@ -287,7 +287,7 @@ function southGlassEdit(ctx) {
       if (width < 3) continue;
       const offset = Math.round((stretch[0] + (span - width) / 2) * 4) / 4;
       if (!openingFits(wall, openings, offset, width)) continue;
-      const opening = withHeader({ id: `win-sun-${room.id}-${wall.id}`, wallId: wall.id, type: "window", offset, width, height: 5, sill: 2, phase: wall.phase });
+      const opening = withHeader({ id: `win-sun-${room.id}-${wall.id}`, wallId: wall.id, type: "window", offset, width, height: 5, sill: 2 });
       openings.push(opening);
       adds.push({ opening, room });
       have += width * 5;
