@@ -3,7 +3,7 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
-2026-12-05 | Claude | PR_LINK | Furnish: dining tables that come with chairs (4/6/8/10/12 seats, pick on the card), three sofa sizes, seven bed sizes including California queen (60 × 84 in.), all cited; new Dining group. | The wood-burning furnace is waiting on a question (room stove or central furnace).
+2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/60 | Furnish: dining tables that come with chairs (4/6/8/10/12 seats, pick on the card), three sofa sizes, seven bed sizes including California queen (60 × 84 in.), all cited; new Dining group. | The wood-burning furnace is waiting on a question (room stove or central furnace).
 
 2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/59 | Furnish: wood-fired saunas in three sizes (4 × 4, 6 × 4, 8 × 6 ft, cited), the template's cool cupboard (12 × 4 ft, vented, flue), and a floor lamp (stands where put); the Scale tool removed and its person, bed, sofa, table, and car moved into the Furnish list by room. Panel grouped Living, Bedroom, Office, Kitchen, Bath, Laundry, Sauna and cool store, People and cars. | The sauna's stove clearances and chimney aren't checked (they depend on the stove's listing); the lamp has no outlet check.
 
