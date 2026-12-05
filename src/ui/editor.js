@@ -126,7 +126,6 @@ const TOOLS = [
   { id: "electrical", label: "Power", icon: "⚡", tip: "Place outlets, lights, and the panel" },
   { id: "plumbing", label: "Water", icon: "💧", tip: "Place sinks, toilets, and the entry" },
   { id: "site", label: "Site", icon: "🌳", tip: "Place the well, tank, and field" },
-  { id: "scale", label: "Scale", icon: "🧍", tip: "Drop a person, bed, sofa, table, or car to judge size" },
   { id: "erase", label: "Delete", icon: "✕", tip: "Click something to remove it" },
 ];
 
@@ -3240,7 +3239,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       moveLabel: moveLabel(measure),
       frame: frameOverlay(),
       templateGhost: tracePreview && selection?.id === tracePreview.imageId ? traceGhost() : scaleMeasure?.a ? scaleGhost() : templateOverlay(),
-      furnishGhost: mode === "build" && tool === "furnish" && furnishKind && furnishAt && !gesture
+      furnishGhost: mode === "build" && tool === "furnish" && furnishKind && furnishing(furnishKind) && furnishAt && !gesture
         ? makeFurnishing(house, furnishKind, furnishAt, furnishTurn, "ghost")
         : null,
     };
@@ -3277,6 +3276,24 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   }
 
   function placeFurnishing(world, keep) {
+    // The size-check pieces that used to be the Scale tool: a person, a queen
+    // bed, a sofa, a table for six, a car. They stand where they're put.
+    if (furnishKind?.startsWith("figure:")) {
+      const kind = furnishKind.slice("figure:".length);
+      const figure = makeFigure(kind, world, nextId("figure"));
+      const next = cloneHouse(house);
+      next.furniture = [...(next.furniture || []), figure];
+      commit(next, house, `placing a ${scaleFigure(kind).label.toLowerCase()}`);
+      choose({ type: "furniture", id: figure.id });
+      announce(`Placed a ${scaleFigure(kind).label.toLowerCase()}. Drag it to move it; R turns it.`);
+      if (!keep) {
+        furnishKind = null;
+        furnishAt = null;
+        optionsKey = "";
+      }
+      publish();
+      return;
+    }
     const spec = furnishing(furnishKind);
     if (!spec) return;
     const item = makeFurnishing(house, furnishKind, world, furnishTurn);
@@ -3298,14 +3315,22 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   }
 
   function paintFurnishOptions(box) {
-    const groups = [...new Set(FURNISHINGS.map((item) => item.group))];
-    const size = (item) => `${item.w} × ${item.d} in`;
+    // Furnishings plus the old Scale tool's pieces, in one list by room.
+    const figureGroup = { bed: "Bedroom", sofa: "Living", table: "Living", person: "People and cars", car: "People and cars" };
+    const cards = [
+      ...FURNISHINGS.map((item) => ({ key: item.kind, group: item.group, icon: item.icon, name: item.name, size: `${item.w} × ${item.d} in`, note: item.note })),
+      ...SCALE_FIGURES.map((item) => ({ key: `figure:${item.kind}`, group: figureGroup[item.kind] || "People and cars", icon: item.icon, name: item.name, size: `${formatFeetFine(item.width).construction} × ${formatFeetFine(item.depth).construction}`, note: "To judge size. Stands where you put it and doesn't count in the cost." })),
+    ];
+    const order = ["Living", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Sauna and cool store", "People and cars"];
+    const groups = [...new Set(cards.map((item) => item.group))].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
+    const picked = cards.find((item) => item.key === furnishKind);
+    const free = furnishKind?.startsWith("figure:") || furnishing(furnishKind)?.free;
     box.innerHTML = `<div class="solar-panel tpl-panel">
-      <p class="fine">${furnishKind ? `Move near a wall and click to place the ${escapeHtml(furnishing(furnishKind).name.toLowerCase())}. Shift-click keeps it in hand. Esc puts it back.` : "Pick a piece. It follows the pointer and sits with its back to the nearest wall."}</p>
+      <p class="fine">${picked ? `${free ? "Click where it goes" : "Move near a wall and click"} to place the ${escapeHtml(picked.name.toLowerCase())}. Shift-click keeps it in hand. Esc puts it back.` : "Pick a piece. Most sit with their back to the nearest wall; a lamp, a chair, and the size-check pieces stand where you put them."}</p>
       ${groups.map((group) => `<p class="opt-label">${group}</p>
-        <div class="tpl-grid">${FURNISHINGS.filter((item) => item.group === group).map((item) => `
-          <button type="button" class="tpl-card furn-card" data-furnish="${item.kind}" aria-pressed="${item.kind === furnishKind}" title="${escapeAttr(item.note)}">
-            <span class="furn-icon" aria-hidden="true">${item.icon}</span><span>${escapeHtml(item.name)}</span><span class="fine">${size(item)}</span>
+        <div class="tpl-grid">${cards.filter((item) => item.group === group).map((item) => `
+          <button type="button" class="tpl-card furn-card" data-furnish="${item.key}" aria-pressed="${item.key === furnishKind}" title="${escapeAttr(item.note)}">
+            <span class="furn-icon" aria-hidden="true">${item.icon}</span><span>${escapeHtml(item.name)}</span><span class="fine">${item.size}</span>
           </button>`).join("")}</div>`).join("")}
       <p class="fine">Toilet, sinks, shower, dishwasher, and washer are also their plumbing points; stove and dryer are their 240 V outlets. Moving one moves its point.</p>
       <details class="tech"><summary>Sizes from</summary>${Object.values(FURNISH_SOURCES).map((src) => `<p class="fine"><a href="${escapeAttr(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.name)}</a></p>`).join("")}</details>

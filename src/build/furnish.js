@@ -22,6 +22,9 @@ const SIZES = {
   itemfits: { name: "ItemFits: Furniture and appliance dimensions", url: "https://itemfits.com/blog/furniture-dimensions-database-standard-sizes" },
   desk: { name: "Upgraded Home: standard desk dimensions (29–30 in. tall; 48, 60, or 72 in. wide; 24, 30, or 36 in. deep)", url: "https://upgradedhome.com/desk-dimensions/" },
   chair: { name: "HON Volt task chair: 25 3/4 × 25 3/4 in., 35 3/4–40 in. tall, seat 18–22 1/4 in. high", url: "https://shop.benco.com/Product/4295-121/hon-volt-black-task-chair-with-swivel-base" },
+  sauna: { name: "Peak Primal Wellness: home sauna sizes (1–2 people 3×4 to 4×4 ft, 2–3 people 4×6 to 5×5 ft, 4–6 people 6×6 to 6×8 ft; 7–8 ft ceiling)", url: "https://peakprimalwellness.com/blogs/wellness/choosing-the-right-home-sauna" },
+  coolCupboard: { name: "Our passive house template's cool cupboard (4 × 12 ft on wall centerlines, vented, flue to the roof)", url: "https://corwinjames.github.io/house-builder/" },
+  lamp: { name: "Lighting New York: standing lamp sizes (traditional floor lamps 58–64 in. tall, shades 14–18 in. across)", url: "https://lightingnewyork.com/k/lighting/wall-lights/lamps/standing-lamp-dimensions" },
   cabinets: { name: "Epic Home Ideas: base cabinets 24 in. deep, 34½–36 in. tall", url: "https://www.epichomeideas.com/?p=6203" },
 };
 
@@ -37,8 +40,13 @@ export const FURNISHINGS = [
   { kind: "fridge", group: "Kitchen", name: "Fridge", icon: "🧊", w: 36, d: 32, h: 70, link: null, source: "itemfits", note: "Standard fridge 30–36 in. wide, 30–35 in. deep, 65–71 in. tall." },
   { kind: "washer", group: "Laundry", name: "Washing machine", icon: "🌀", w: 27, d: 30, h: 38, link: { system: "plumbing", kind: "washer" }, source: "itemfits", note: "27 in. wide, 27–32 in. deep, 36–42 in. tall." },
   { kind: "dryer", group: "Laundry", name: "Dryer", icon: "♨", w: 27, d: 30, h: 38, link: { system: "electrical", kind: "dryer" }, source: "itemfits", note: "27 in. wide, 27–32 in. deep, 36–42 in. tall." },
+  { kind: "lamp", group: "Living", name: "Floor lamp", icon: "💡", w: 16, d: 16, h: 62, link: null, free: true, source: "lamp", note: "16 in. shade, 62 in. tall, plugged into an outlet (no circuit of its own). It stands where you put it, not against a wall." },
   { kind: "desk", group: "Office", name: "Desk", icon: "🖥", w: 60, d: 30, h: 30, link: null, source: "desk", note: "60 in. wide, 30 in. deep, 30 in. tall: the middle of the common sizes. Sits against a wall." },
   { kind: "chair", group: "Office", name: "Desk chair", icon: "🪑", w: 26, d: 26, h: 38, link: null, source: "chair", note: "About 26 × 26 in. with arms and a 5-star base, seat 18 in. high, back to 38 in. Near a desk it pulls up to the desk; elsewhere it stands where you put it." },
+  { kind: "sauna-small", group: "Sauna and cool store", name: "Sauna, 1–2 people (4 × 4 ft)", icon: "♨", w: 48, d: 48, h: 84, link: null, source: "sauna", note: "4 × 4 ft, 7 ft tall, wood-fired: a small stove by the door with its chimney up through the roof, one bench along the back. The stove and chimney need the clearances in the stove's own listing; the app doesn't check them." },
+  { kind: "sauna", group: "Sauna and cool store", name: "Sauna, 2–3 people (4 × 6 ft)", icon: "♨", w: 72, d: 48, h: 84, link: null, source: "sauna", note: "6 ft wide, 4 ft deep, 7 ft tall, wood-fired: a stove by the door with its chimney up through the roof, benches along the back. The stove and chimney need the clearances in the stove's own listing; the app doesn't check them." },
+  { kind: "sauna-family", group: "Sauna and cool store", name: "Sauna, 4–6 people (6 × 8 ft)", icon: "♨", w: 96, d: 72, h: 84, link: null, source: "sauna", note: "8 ft wide, 6 ft deep, 7 ft tall, wood-fired: a stove by the door with its chimney up through the roof, an upper and a lower bench along the back. The stove and chimney need the clearances in the stove's own listing; the app doesn't check them." },
+  { kind: "cool-cupboard", group: "Sauna and cool store", name: "Cool cupboard (4 × 12 ft)", icon: "❄", w: 144, d: 48, h: 96, link: null, source: "coolCupboard", note: "The cool cupboard from our passive house template: 12 ft long, 4 ft deep. Put it against a north wall. Outside air comes in through a low vent and leaves through a 300 mm (12 in) flue to the roof, past mesh shelves, keeping it around 18 °C (64 °F) without power." },
   { kind: "wardrobe", group: "Bedroom", name: "Wardrobe", icon: "🚪", w: 42, d: 24, h: 72, link: null, source: "itemfits", note: "Armoire or wardrobe 36–48 in. wide, 20–24 in. deep, 60–72 in. tall." },
 ];
 
@@ -91,6 +99,7 @@ export function furnishPose(house, kind, point, rotation = 0, reach = 3, ignoreI
   const spec = furnishing(kind);
   if (!spec) return { x: point.x, y: point.y, rotation, wallId: null };
   if (kind === "chair") return chairPose(house, point, rotation, ignoreId, size);
+  if (spec.free) return { x: round(point.x), y: round(point.y), rotation, wallId: null };
   // A piece given its own size (typed on its card) keeps it.
   const width = Number(size?.width) > 0 ? Number(size.width) : inch(spec.w);
   const depth = Number(size?.depth) > 0 ? Number(size.depth) : inch(spec.d);

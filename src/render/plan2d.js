@@ -1130,6 +1130,39 @@ export function createPlanView(canvas, initialHouse) {
       box(-W * 0.34, -D * 0.42, W * 0.34, -D * 0.26, "#8E6A4A");
       box(-W * 0.4, -D * 0.24, -W * 0.33, D * 0.2, "#8E6A4A");
       box(W * 0.33, -D * 0.24, W * 0.4, D * 0.2, "#8E6A4A");
+    } else if (kind === "sauna" || kind === "sauna-small" || kind === "sauna-family") {
+      // Cedar walls, benches along the back, the stove by the door (front right) with its chimney.
+      const wallT = Math.min(0.33, W * 0.08);
+      box(x0, y0, x1, y1, "#D9B38C");
+      box(x0 + wallT, y0 + wallT, x1 - wallT, y1 - wallT, "#EDD5B5");
+      const bench = Math.min(1.75, (D - 2 * wallT) * 0.45);
+      box(x0 + wallT, y0 + wallT, x1 - wallT, y0 + wallT + bench, "#C9965F");
+      if (kind === "sauna-family") box(x0 + wallT, y0 + wallT + bench, x1 - wallT, y0 + wallT + bench + 1.25, "#D5A877");
+      const stove = Math.min(1.5, W * 0.3);
+      box(x1 - wallT - stove, y1 - wallT - stove, x1 - wallT, y1 - wallT, "#55504A");
+      oval(x1 - wallT - stove / 2, y1 - wallT - stove / 2, stove * 0.22, stove * 0.22, "#2E2A26");
+      // Door gap on the front, left of the stove.
+      ctx.fillStyle = "#EDD5B5";
+      ctx.fillRect(x0 + wallT + 0.3, y1 - wallT - 0.01, Math.min(2, W * 0.4), wallT + 0.02);
+    } else if (kind === "lamp") {
+      // Seen from above: the shade, the bulb, and the base under it.
+      const r = Math.min(W, D) / 2;
+      oval(0, 0, r, r, "#F6E7B8");
+      oval(0, 0, r * 0.62, r * 0.62, null);
+      oval(0, 0, r * 0.18, r * 0.18, "#E8B93C");
+    } else if (kind === "cool-cupboard") {
+      // Mesh shelves along the back and one end, the flue, and the low vent.
+      const wallT = 0.25;
+      box(x0, y0, x1, y1, "#CFE0E6");
+      box(x0 + wallT, y0 + wallT, x1 - wallT, y1 - wallT, "#EEF5F7");
+      const shelf = Math.min(1.25, (D - 2 * wallT) * 0.4);
+      box(x0 + wallT, y0 + wallT, x1 - wallT, y0 + wallT + shelf, null);
+      ctx.setLineDash([0.12, 0.1]);
+      for (let x = x0 + wallT + 0.5; x < x1 - wallT; x += 0.5) line(x, y0 + wallT, x, y0 + wallT + shelf);
+      ctx.setLineDash([]);
+      oval(x1 - wallT - 0.6, y1 - wallT - 0.6, 0.5, 0.5, "#9FB8C2");
+      line(x0 + wallT + 0.3, y0 + 0.08, x0 + wallT + 1.6, y0 + 0.08);
+      line(x0 + wallT + 0.3, y0 + 0.16, x0 + wallT + 1.6, y0 + 0.16);
     } else if (kind === "wardrobe") {
       box(x0, y0, x1, y1, fills.wardrobe);
       line(0, y0, 0, y1);
