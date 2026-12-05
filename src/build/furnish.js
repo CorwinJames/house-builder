@@ -87,12 +87,13 @@ function wallFace(house, point, reach) {
  * it stays on it. Away from walls it keeps `rotation`.
  * Returns { x, y, rotation, wallId }.
  */
-export function furnishPose(house, kind, point, rotation = 0, reach = 3, ignoreId = null) {
+export function furnishPose(house, kind, point, rotation = 0, reach = 3, ignoreId = null, size = null) {
   const spec = furnishing(kind);
   if (!spec) return { x: point.x, y: point.y, rotation, wallId: null };
-  if (kind === "chair") return chairPose(house, point, rotation, ignoreId);
-  const width = inch(spec.w);
-  const depth = inch(spec.d);
+  if (kind === "chair") return chairPose(house, point, rotation, ignoreId, size);
+  // A piece given its own size (typed on its card) keeps it.
+  const width = Number(size?.width) > 0 ? Number(size.width) : inch(spec.w);
+  const depth = Number(size?.depth) > 0 ? Number(size.depth) : inch(spec.d);
   const face = wallFace(house, point, reach + depth / 2);
   if (!face) return { x: point.x, y: point.y, rotation, wallId: null };
   const half = (Number(face.wall.thickness) || 0.5) / 2;
@@ -113,9 +114,9 @@ function round(value) {
  * the desk's front, facing it, with the seat about 6 in. under the desk edge.
  * Away from desks it stays where it is put, turned by R, not against a wall.
  */
-function chairPose(house, point, rotation, ignoreId) {
+function chairPose(house, point, rotation, ignoreId, size = null) {
   const chair = furnishing("chair");
-  const chairDepth = inch(chair.d);
+  const chairDepth = Number(size?.depth) > 0 ? Number(size.depth) : inch(chair.d);
   let best = null;
   for (const desk of house?.furniture || []) {
     if (desk.kind !== "desk" || desk.id === ignoreId) continue;

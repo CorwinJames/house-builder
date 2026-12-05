@@ -291,6 +291,51 @@ export function nudgeSelection(house, set, dx, dy, options = {}) {
 }
 
 /**
+ * Where a copy of the selection can go without landing on anything: east of
+ * it first, then west, north, south, then the same again further out. A copy
+ * dropped on other rooms fused its walls with theirs (and moving it then tore
+ * pieces off them). Returns { dx, dy, side }.
+ */
+export function freeOffset(house, set, gap = 2) {
+  const box = selectionBounds(house, set);
+  if (!box) return { dx: 0, dy: 0, side: "east" };
+  const pad = (Math.max(0, ...(house.walls || []).filter((w) => set.walls.has(w.id)).map((w) => Number(w.thickness) || 0)) / 2) + 0.5;
+  const obstacles = [];
+  for (const wall of house.walls || []) {
+    if (set.walls.has(wall.id)) continue;
+    const t = (Number(wall.thickness) || 0.5) / 2;
+    obstacles.push({
+      x0: Math.min(wall.start.x, wall.end.x) - t, x1: Math.max(wall.start.x, wall.end.x) + t,
+      y0: Math.min(wall.start.y, wall.end.y) - t, y1: Math.max(wall.start.y, wall.end.y) + t,
+    });
+  }
+  for (const room of house.rooms || []) {
+    if (set.rooms.has(room.id) || !(room.polygon || []).length) continue;
+    const xs = room.polygon.map((p) => p.x);
+    const ys = room.polygon.map((p) => p.y);
+    obstacles.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  }
+  const clear = (dx, dy) => {
+    const b = { x0: box.x0 + dx - pad, x1: box.x1 + dx + pad, y0: box.y0 + dy - pad, y1: box.y1 + dy + pad };
+    return !obstacles.some((o) => o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0);
+  };
+  const stepX = Math.ceil(box.width) + gap;
+  const stepY = Math.ceil(box.depth) + gap;
+  for (let ring = 1; ring <= 40; ring += 1) {
+    const tries = [
+      { dx: stepX * ring, dy: 0, side: "east" },
+      { dx: -stepX * ring, dy: 0, side: "west" },
+      { dx: 0, dy: stepY * ring, side: "north" },
+      { dx: 0, dy: -stepY * ring, side: "south" },
+    ];
+    for (const option of tries) if (clear(option.dx, option.dy)) return option;
+  }
+  // Everything around is full: go past the whole plan to the east.
+  const far = Math.max(...obstacles.map((o) => o.x1), box.x1) - box.x0 + gap + pad;
+  return { dx: Math.ceil(far), dy: 0, side: "east" };
+}
+
+/**
  * Copy the selection, shifted by (dx, dy): new walls with their doors and
  * windows, rooms (named "… copy"), contents, and the clips between copied
  * walls. Returns the new house and the picks for the copies.

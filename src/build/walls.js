@@ -424,6 +424,44 @@ export function moveEndpointGroup(house, point, to, tolerance = 0.25) {
   return next;
 }
 
+/**
+ * Slide one wall sideways by (dx, dy) to resize the rooms beside it. Walls
+ * that run into it (at a corner or a tee, across it) keep running into it:
+ * only their end on this wall moves, so they get longer or shorter and stay
+ * straight. Walls in line with it don't move. Returns a new house.
+ */
+export function slideWall(house, wallId, dx, dy) {
+  const next = cloneHouse(house);
+  const wall = next.walls.find((item) => item.id === wallId);
+  if (!wall) return house;
+  const before = { start: { ...wall.start }, end: { ...wall.end } };
+  const len = Math.hypot(before.end.x - before.start.x, before.end.y - before.start.y) || 1;
+  const ux = (before.end.x - before.start.x) / len;
+  const uy = (before.end.y - before.start.y) / len;
+  const reach = (Number(wall.thickness) || 0.5) / 2 + 0.1;
+  const onWall = (p) => {
+    const t = (p.x - before.start.x) * ux + (p.y - before.start.y) * uy;
+    if (t < -reach || t > len + reach) return false;
+    const off = Math.abs((p.x - before.start.x) * -uy + (p.y - before.start.y) * ux);
+    return off <= reach;
+  };
+  const move = (p) => ({ x: Math.round((p.x + dx) * 1e6) / 1e6, y: Math.round((p.y + dy) * 1e6) / 1e6 });
+  wall.start = move(wall.start);
+  wall.end = move(wall.end);
+  for (const other of next.walls) {
+    if (other === wall) continue;
+    const ox = other.end.x - other.start.x;
+    const oy = other.end.y - other.start.y;
+    const olen = Math.hypot(ox, oy) || 1;
+    // In line with the slid wall: leave it alone.
+    if (Math.abs((ox / olen) * uy - (oy / olen) * ux) < 0.2) continue;
+    if (onWall(other.start)) other.start = move(other.start);
+    if (onWall(other.end)) other.end = move(other.end);
+  }
+  next.walls = next.walls.filter((item) => wallLength(item) > 0.05);
+  return next;
+}
+
 export function translateWall(house, wallId, dx, dy, tolerance = 0.25) {
   return translateWalls(house, [wallId], dx, dy, tolerance);
 }
