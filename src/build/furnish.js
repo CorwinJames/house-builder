@@ -25,10 +25,64 @@ const SIZES = {
   sauna: { name: "Peak Primal Wellness: home sauna sizes (1–2 people 3×4 to 4×4 ft, 2–3 people 4×6 to 5×5 ft, 4–6 people 6×6 to 6×8 ft; 7–8 ft ceiling)", url: "https://peakprimalwellness.com/blogs/wellness/choosing-the-right-home-sauna" },
   coolCupboard: { name: "Our passive house template's cool cupboard (4 × 12 ft on wall centerlines, vented, flue to the roof)", url: "https://corwinjames.github.io/house-builder/" },
   lamp: { name: "Lighting New York: standing lamp sizes (traditional floor lamps 58–64 in. tall, shades 14–18 in. across)", url: "https://lightingnewyork.com/k/lighting/wall-lights/lamps/standing-lamp-dimensions" },
+  dining: { name: "West Elm: what size dining table (about 2 ft per person; 48 in. seats 4, 60–72 in. 6, 80–87 in. 8, 92–108 in. 10, 120 in. 12)", url: "https://www.westelm.com/pages/ideas-and-advice/what-size-dining-table/" },
+  diningWidth: { name: "Raymour & Flanigan: dining table size guide (rectangular tables 36–42 in. wide, 30 in. tall)", url: "https://www.raymourflanigan.com/blog/expertise/guides/dining-table-size-guide" },
+  sofa: { name: "Chairish: average sofa dimensions (loveseats 52–71 in., 3-seat 70–87 in., most often 84 in.; 35 in. deep)", url: "https://www.chairish.com/blog/what-are-average-sofa-dimensions/" },
+  sofaLarge: { name: "Castlery: standard sofa sizes (large 4-seat sofas 90–118 in., 31–39 in. deep)", url: "https://www.castlery.com/us/blog/sofa-sizes-and-dimensions" },
+  beds: { name: "Homes & Gardens: mattress size chart (twin 38×75, twin XL 38×80, full 54×75, queen 60×80, king 76×80, California king 72×84 in.)", url: "https://www.homesandgardens.com/interior-design/bedrooms/mattress-size-chart" },
+  calQueen: { name: "Sleep Doctor: mattress sizes (California queen usually 60×84 in.)", url: "https://www.thesleepdoctor.com/mattress-sizes/" },
   cabinets: { name: "Epic Home Ideas: base cabinets 24 in. deep, 34½–36 in. tall", url: "https://www.epichomeideas.com/?p=6203" },
 };
 
 const inch = (n) => n / 12;
+
+/**
+ * Dining tables come with their chairs. Table lengths follow West Elm's
+ * guide (about 2 ft per person), 40 in. wide, 30 in. tall; chairs are
+ * 20 in. wide and stick out about 18 in. from the table edge, one at each
+ * end from 6 seats up. The piece's size includes the chairs.
+ */
+export const DINING_SEATS = [4, 6, 8, 10, 12];
+export const DINING_LENGTHS = { 4: 48, 6: 72, 8: 84, 10: 100, 12: 120 };
+export const DINING_TABLE_WIDTH = 40;
+export const CHAIR_OUT = 18;
+export function diningSpec(seats) {
+  const length = DINING_LENGTHS[seats];
+  const ends = seats >= 6;
+  return {
+    kind: `dining-${seats}`,
+    group: "Dining",
+    name: `Dining table for ${seats}`,
+    icon: "🍽",
+    w: length + (ends ? 2 * CHAIR_OUT : 0),
+    d: DINING_TABLE_WIDTH + 2 * CHAIR_OUT,
+    h: 34,
+    link: null,
+    free: true,
+    seats,
+    table: { length, width: DINING_TABLE_WIDTH },
+    source: "dining",
+    note: `A ${length} in. × ${DINING_TABLE_WIDTH} in. table with ${seats} chairs (${ends ? `${(seats - 2) / 2} down each side and one at each end` : "two down each side"}). The size shown includes the chairs. Pick another number of seats on its card.`,
+  };
+}
+
+/** Where each chair sits around a dining piece, in its own feet (x along, y across), facing the table. */
+export function diningChairs(seats) {
+  const spec = diningSpec(seats);
+  if (!spec.table) return [];
+  const L = spec.table.length / 12;
+  const T = spec.table.width / 12;
+  const ends = seats >= 6;
+  const perSide = ends ? (seats - 2) / 2 : seats / 2;
+  const chairs = [];
+  const out = T / 2 + CHAIR_OUT / 24;
+  for (let i = 0; i < perSide; i += 1) {
+    const x = -L / 2 + (L / perSide) * (i + 0.5);
+    chairs.push({ x, y: -out, facing: 90 }, { x, y: out, facing: -90 });
+  }
+  if (ends) chairs.push({ x: -L / 2 - CHAIR_OUT / 24, y: 0, facing: 0 }, { x: L / 2 + CHAIR_OUT / 24, y: 0, facing: 180 });
+  return chairs;
+}
 
 export const FURNISHINGS = [
   { kind: "toilet", group: "Bath", name: "Toilet", icon: "🚽", w: 20, d: 30, h: 30, link: { system: "plumbing", kind: "toilet" }, source: "wayfairBath", note: "20 in. wide, 28–30 in. deep." },
@@ -40,6 +94,10 @@ export const FURNISHINGS = [
   { kind: "fridge", group: "Kitchen", name: "Fridge", icon: "🧊", w: 36, d: 32, h: 70, link: null, source: "itemfits", note: "Standard fridge 30–36 in. wide, 30–35 in. deep, 65–71 in. tall." },
   { kind: "washer", group: "Laundry", name: "Washing machine", icon: "🌀", w: 27, d: 30, h: 38, link: { system: "plumbing", kind: "washer" }, source: "itemfits", note: "27 in. wide, 27–32 in. deep, 36–42 in. tall." },
   { kind: "dryer", group: "Laundry", name: "Dryer", icon: "♨", w: 27, d: 30, h: 38, link: { system: "electrical", kind: "dryer" }, source: "itemfits", note: "27 in. wide, 27–32 in. deep, 36–42 in. tall." },
+  { kind: "sofa-2", group: "Living", name: "Loveseat (2 seats)", icon: "🛋", w: 64, d: 35, h: 34, link: null, seats: 2, source: "sofa", note: "64 in. long, 35 in. deep: the middle of the usual loveseat sizes. Its back goes to the nearest wall." },
+  { kind: "sofa-3", group: "Living", name: "Sofa (3 seats)", icon: "🛋", w: 84, d: 35, h: 34, link: null, seats: 3, source: "sofa", note: "84 in. long, 35 in. deep: the most common sofa length. Its back goes to the nearest wall." },
+  { kind: "sofa-4", group: "Living", name: "Large sofa (4 seats)", icon: "🛋", w: 100, d: 38, h: 34, link: null, seats: 4, source: "sofaLarge", note: "100 in. long, 38 in. deep, for four. Its back goes to the nearest wall." },
+  ...DINING_SEATS.map((seats) => diningSpec(seats)),
   { kind: "lamp", group: "Living", name: "Floor lamp", icon: "💡", w: 16, d: 16, h: 62, link: null, free: true, source: "lamp", note: "16 in. shade, 62 in. tall, plugged into an outlet (no circuit of its own). It stands where you put it, not against a wall." },
   { kind: "desk", group: "Office", name: "Desk", icon: "🖥", w: 60, d: 30, h: 30, link: null, source: "desk", note: "60 in. wide, 30 in. deep, 30 in. tall: the middle of the common sizes. Sits against a wall." },
   { kind: "chair", group: "Office", name: "Desk chair", icon: "🪑", w: 26, d: 26, h: 38, link: null, source: "chair", note: "About 26 × 26 in. with arms and a 5-star base, seat 18 in. high, back to 38 in. Near a desk it pulls up to the desk; elsewhere it stands where you put it." },
@@ -47,6 +105,18 @@ export const FURNISHINGS = [
   { kind: "sauna", group: "Sauna and cool store", name: "Sauna, 2–3 people (4 × 6 ft)", icon: "♨", w: 72, d: 48, h: 84, link: null, source: "sauna", note: "6 ft wide, 4 ft deep, 7 ft tall, wood-fired: a stove by the door with its chimney up through the roof, benches along the back. The stove and chimney need the clearances in the stove's own listing; the app doesn't check them." },
   { kind: "sauna-family", group: "Sauna and cool store", name: "Sauna, 4–6 people (6 × 8 ft)", icon: "♨", w: 96, d: 72, h: 84, link: null, source: "sauna", note: "8 ft wide, 6 ft deep, 7 ft tall, wood-fired: a stove by the door with its chimney up through the roof, an upper and a lower bench along the back. The stove and chimney need the clearances in the stove's own listing; the app doesn't check them." },
   { kind: "cool-cupboard", group: "Sauna and cool store", name: "Cool cupboard (4 × 12 ft)", icon: "❄", w: 144, d: 48, h: 96, link: null, source: "coolCupboard", note: "The cool cupboard from our passive house template: 12 ft long, 4 ft deep. Put it against a north wall. Outside air comes in through a low vent and leaves through a 300 mm (12 in) flue to the roof, past mesh shelves, keeping it around 18 °C (64 °F) without power." },
+  ...[
+    ["bed-twin", "Twin bed", 38, 75, "beds"],
+    ["bed-twin-xl", "Twin XL bed", 38, 80, "beds"],
+    ["bed-full", "Full bed", 54, 75, "beds"],
+    ["bed-queen", "Queen bed", 60, 80, "beds"],
+    ["bed-cal-queen", "California queen bed", 60, 84, "calQueen"],
+    ["bed-king", "King bed", 76, 80, "beds"],
+    ["bed-cal-king", "California king bed", 72, 84, "beds"],
+  ].map(([kind, name, w, d, source]) => ({
+    kind, group: "Bedroom", name, icon: "🛏", w, d, h: 24, link: null, source,
+    note: `${w} × ${d} in. mattress${kind === "bed-cal-queen" ? " (a queen's width, a California king's length)" : ""}. The head goes to the nearest wall.`,
+  })),
   { kind: "wardrobe", group: "Bedroom", name: "Wardrobe", icon: "🚪", w: 42, d: 24, h: 72, link: null, source: "itemfits", note: "Armoire or wardrobe 36–48 in. wide, 20–24 in. deep, 60–72 in. tall." },
 ];
 

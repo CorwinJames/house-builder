@@ -3,6 +3,8 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
+2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/60 | Furnish: dining tables that come with chairs (4/6/8/10/12 seats, pick on the card), three sofa sizes, seven bed sizes including California queen (60 × 84 in.), all cited; new Dining group. | The wood-burning furnace is waiting on a question (room stove or central furnace).
+
 2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/59 | Furnish: wood-fired saunas in three sizes (4 × 4, 6 × 4, 8 × 6 ft, cited), the template's cool cupboard (12 × 4 ft, vented, flue), and a floor lamp (stands where put); the Scale tool removed and its person, bed, sofa, table, and car moved into the Furnish list by room. Panel grouped Living, Bedroom, Office, Kitchen, Bath, Laundry, Sauna and cool store, People and cars. | The sauna's stove clearances and chimney aren't checked (they depend on the stove's listing); the lamp has no outlet check.
 
 2026-12-04 | Claude | https://github.com/CorwinJames/house-builder/pull/58 | Fix: since opening in Build (PR #57), any non-sample plan threw at start-up (GUIDE_STEPS used before it was defined), leaving the editor half set up; likely why the slider sometimes wouldn't place. GUIDE_STEPS moved to module level. Door/window placement now picks the nearest wall that fits, and can span in-line wall pieces (joined on placing). Shift locks a drawn wall or dragged wall end to 0/45/90°. Checked on Sophie's plan: slider placed on 33 of 36 walls (the other 3 already hold a window). | Her plan has some walls doubled on the same line (timber and brick, partition and outside wall).

@@ -39,7 +39,7 @@ import { addTracedPlan, imageCorners, imagePxPerFt, makeImage, pointOnImage, res
 import { planFromSegments, rasterSegments, sizedSvg, svgSegments } from "../build/trace.js";
 import { ALIGNMENTS, alignSelection, selectionUnits } from "../build/align.js";
 import { groupMembers, groupOf, isWholeGroup, makeGroup, pruneGroups, ungroup } from "../build/groups.js";
-import { FURNISHINGS, FURNISH_SOURCES, furnishPose, furnishing, isFurnishing, makeFurnishing, syncFurnishings } from "../build/furnish.js";
+import { DINING_SEATS, FURNISHINGS, FURNISH_SOURCES, diningSpec, furnishPose, furnishing, isFurnishing, makeFurnishing, syncFurnishings } from "../build/furnish.js";
 import { BAYS, TEMPLATES, TEMPLATE_SOURCES, placeTemplate, templateById, templateClashes, templateGeometry, templateGhost } from "../build/templates.js";
 import { currentEaves, solarPanelHtml, sunSideKey } from "./solarPanel.js";
 import { SKYLIGHT_MODELS, makeSkylight, modelLabel, refreshSkylight, roomUnder, skylightBuild, skylightFootprint, skylightNotes } from "../build/skylights.js";
@@ -3319,9 +3319,11 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const figureGroup = { bed: "Bedroom", sofa: "Living", table: "Living", person: "People and cars", car: "People and cars" };
     const cards = [
       ...FURNISHINGS.map((item) => ({ key: item.kind, group: item.group, icon: item.icon, name: item.name, size: `${item.w} × ${item.d} in`, note: item.note })),
-      ...SCALE_FIGURES.map((item) => ({ key: `figure:${item.kind}`, group: figureGroup[item.kind] || "People and cars", icon: item.icon, name: item.name, size: `${formatFeetFine(item.width).construction} × ${formatFeetFine(item.depth).construction}`, note: "To judge size. Stands where you put it and doesn't count in the cost." })),
+      // Beds, sofas, and dining tables now come in real sizes above; the
+      // person and the car stay for judging size.
+      ...SCALE_FIGURES.filter((item) => item.kind === "person" || item.kind === "car").map((item) => ({ key: `figure:${item.kind}`, group: figureGroup[item.kind] || "People and cars", icon: item.icon, name: item.name, size: `${formatFeetFine(item.width).construction} × ${formatFeetFine(item.depth).construction}`, note: "To judge size. Stands where you put it and doesn't count in the cost." })),
     ];
-    const order = ["Living", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Sauna and cool store", "People and cars"];
+    const order = ["Living", "Dining", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Sauna and cool store", "People and cars"];
     const groups = [...new Set(cards.map((item) => item.group))].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
     const picked = cards.find((item) => item.key === furnishKind);
     const free = furnishKind?.startsWith("figure:") || furnishing(furnishKind)?.free;
@@ -5197,7 +5199,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const detail = kind === "planLabel"
       ? item.text
       : spec
-        ? `${spec.w} × ${spec.d} in, ${spec.h} in tall. ${spec.note} ${item.kind === "chair" ? "Drag it to move it; near a desk it pulls up to it." : "Drag it to move it; it sits back against the nearest wall."} R or the Arrange bar turns it.${item.link ? (item.link.system === "plumbing" ? " It is also its plumbing point, so pipes, code checks, and cost follow it." : " It is also its 240 V outlet, so its circuit and cost follow it.") : ""}`
+        ? `${spec.w} × ${spec.d} in, ${spec.h} in tall. ${spec.note} ${item.kind === "chair" ? "Drag it to move it; near a desk it pulls up to it." : spec.free ? "Drag it to move it; it stands where you put it." : "Drag it to move it; it sits back against the nearest wall."} R or the Arrange bar turns it.${item.link ? (item.link.system === "plumbing" ? " It is also its plumbing point, so pipes, code checks, and cost follow it." : " It is also its 240 V outlet, so its circuit and cost follow it.") : ""}`
         : `${plainPiece(item.kind)}. Drag it on the plan to move it.`;
     const unlinked = spec?.link && !item.link ? " Not against a wall, so it has no plumbing or power point yet." : "";
     const remove = kind === "furniture" ? "Delete furniture" : kind === "siteFeature" ? "Delete this" : "Delete note";
@@ -5208,10 +5210,23 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         <label class="measure-tile"><input id="piece-width" value="${escapeAttr(plainFeet(item.width))}" autocomplete="off" inputmode="decimal" /><span>Width ↔</span></label>
         <label class="measure-tile"><input id="piece-depth" value="${escapeAttr(plainFeet(item.depth))}" autocomplete="off" inputmode="decimal" /><span>Depth ↕</span></label>
       </div>` : ""}
+      ${kind === "furniture" && /^dining-\d+$/.test(item.kind || "") ? `<p class="opt-label">Seats</p><div class="swatch-row">${DINING_SEATS.map((n) => `<button type="button" class="chip" data-seats="${n}" aria-pressed="${item.kind === `dining-${n}`}">${n}</button>`).join("")}</div>` : ""}
       <p>${escapeHtml(detail + (unlinked || ""))}</p>
       ${quietDelete(remove)}
     `;
     inspector.querySelector("#edit-delete").addEventListener("click", eraseSelection);
+    // A dining table's seat count: a longer or shorter table with that many chairs.
+    inspector.querySelectorAll("[data-seats]").forEach((button) => button.addEventListener("click", () => {
+      const seats = Number(button.dataset.seats);
+      const spec = diningSpec(seats);
+      const next = cloneHouse(house);
+      const target = next.furniture.find((entry) => entry.id === item.id);
+      if (!target) return;
+      Object.assign(target, { kind: spec.kind, name: spec.name, width: spec.w / 12, depth: spec.d / 12 });
+      commit(next, house, `seating ${seats} at the table`);
+      announce(`The table now seats ${seats}: ${spec.table.length} × ${spec.table.width} in.`);
+      publish();
+    }));
     if (sized) {
       for (const [field, key] of [["#piece-width", "width"], ["#piece-depth", "depth"]]) {
         typedSize(inspector.querySelector(field), (feet) => {
