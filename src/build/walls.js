@@ -3,6 +3,7 @@ import { assemblyById, headerForSpan, assemblyForRender, suggestAssemblyId, DEFA
 import { nextId } from "./ids.js";
 import { openingFits } from "./openings.js";
 import { clipToOne, clipTogether, endsAt, partnersOf, pruneJoins, remapSplit, withJoins } from "./clips.js";
+import { syncRooms } from "./rooms.js";
 
 /**
  * A deep copy of the house. Pictures' image data (a data URL that can be
@@ -68,7 +69,34 @@ export function decorateHouse(house) {
   next.proportion = next.proportion || { ratioId: "golden", module: 8 };
   withJoins(next);
   pruneJoins(next);
-  return next;
+  return repairRooms(next);
+}
+
+/**
+ * A room outline that reaches far past every wall (or has a broken number)
+ * came from an old room-finding bug where two walls meet in a straight line
+ * with different thicknesses; one saved plan had a room 20 million ft long,
+ * which froze the page while its area was measured. Find the rooms again
+ * from the walls; anything still broken is dropped.
+ */
+export function repairRooms(house) {
+  const rooms = house.rooms || [];
+  const walls = house.walls || [];
+  if (!rooms.length) return house;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const wall of walls) {
+    for (const p of [wall.start, wall.end]) {
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+    }
+  }
+  const margin = 200;
+  const broken = (room) => (room.polygon || []).some((p) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y)
+    || (walls.length && (p.x < x0 - margin || p.x > x1 + margin || p.y < y0 - margin || p.y > y1 + margin))
+    || Math.abs(p.x) > 1e6 || Math.abs(p.y) > 1e6);
+  if (!rooms.some(broken)) return house;
+  const synced = walls.length ? syncRooms(house) : house;
+  return { ...synced, rooms: synced.rooms.filter((room) => !broken(room)) };
 }
 
 function dist(a, b) {

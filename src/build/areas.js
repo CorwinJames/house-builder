@@ -118,15 +118,23 @@ export function unionArea(polygons, step = 0.5) {
       y1 = Math.max(y1, boxes[i].y1);
     }
     if (x1 - x0 < 0.05 || y1 - y0 < 0.05) continue;
-    for (let y = y0; y < y1 - 1e-6; y += step) {
-      const py = y + step / 2;
-      for (let x = x0; x < x1 - 1e-6; x += step) {
-        const px = x + step / 2;
+    // Never sample more than about two million points: a broken outline
+    // miles long would otherwise freeze the page.
+    let cell = step;
+    const cells = ((x1 - x0) / step) * ((y1 - y0) / step);
+    if (!Number.isFinite(cells) || cells > 2_000_000) {
+      if (!Number.isFinite(cells) || cells > 2_000_000 * 400) continue;
+      cell = Math.sqrt(((x1 - x0) * (y1 - y0)) / 2_000_000);
+    }
+    for (let y = y0; y < y1 - 1e-6; y += cell) {
+      const py = y + cell / 2;
+      for (let x = x0; x < x1 - 1e-6; x += cell) {
+        const px = x + cell / 2;
         for (const i of members) {
           const box = boxes[i];
           if (px < box.x0 || px > box.x1 || py < box.y0 || py > box.y1) continue;
           if (pointInPoly({ x: px, y: py }, list[i])) {
-            area += step * step;
+            area += cell * cell;
             break;
           }
         }
