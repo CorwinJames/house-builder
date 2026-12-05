@@ -341,7 +341,7 @@
         "levelId": { "type": "string" },
         "start": { "$ref": "#/$defs/point2" },
         "end": { "$ref": "#/$defs/point2" },
-        "assembly": { "enum": ["hempcrete", "rammed-earth", "framed", "timber-infill", "brick", "screen"] },
+        "assembly": { "enum": ["hempcrete", "rammed-earth", "framed", "timber-infill", "brick", "screen", "glass"] },
         "assemblyId": {
           "type": "string",
           "description": "Key into data/assemblies.json. Thickness and framing come from that record."
@@ -387,6 +387,17 @@
         "building": {
           "type": "string",
           "description": "Which building this room belongs to, such as main or studio. The main-house dimension uses main. Each building gets its own roof."
+        },
+        "greenhouse": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Marks the room as a greenhouse: glass walls and its own glass roof, sloping down to the south. areaKind still says whether it is heated (inside the house) or covered (an unheated sunspace).",
+          "properties": {
+            "tilt": {
+              "enum": ["winter", "year-round", "low"],
+              "description": "The glass roof's angle from level. winter is the latitude plus 15 degrees, year-round is the latitude, low is 30 degrees."
+            }
+          }
         },
         "floorLevel": {
           "type": "number",

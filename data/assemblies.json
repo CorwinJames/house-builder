@@ -278,6 +278,28 @@
         "url": "https://en.wikipedia.org/wiki/Minka"
       },
       "note": "placeholder: needs engineer/code verification. Wood-framed sliding panels with paper (shoji, fusuma) that open rooms into each other. Not a fire separation and not structural. About 2 inches. No code citation."
+    },
+    {
+      "id": "greenhouse-glass",
+      "name": "Greenhouse glass, timber frame",
+      "short": "Glass",
+      "renderAssembly": "glass",
+      "role": "exterior",
+      "thickness": 0.33,
+      "noPaint": true,
+      "swatch": "#B7D4DE",
+      "layers": [
+        {
+          "name": "greenhouse glass",
+          "thickness": 0.33
+        }
+      ],
+      "framing": null,
+      "source": {
+        "name": "Washington Energy Extension Service: Attached Solar Greenhouses and Sunspaces factsheet (1988)",
+        "url": "https://www.aivc.org/sites/default/files/airbase_4104.pdf"
+      },
+      "note": "placeholder: needs engineer/code verification. Glass in a timber frame for a greenhouse or sunspace, about 4 inches with the frame. The Washington Energy Extension Service factsheet gives one pane of glass about R-1 and recommends double or triple glazing on the east, west and north. Not a load-bearing wall. No code citation."
     }
   ]
 }

@@ -68,6 +68,8 @@ import { formatArea, formatFeet, formatFeetFine } from "../lib/format.js";
 import { pointAlong, polygonArea, wallLength } from "../lib/geom.js";
 import { furnitureFootprint } from "../build/annotations.js";
 import { areaKind } from "../build/areas.js";
+import { GREENHOUSE_ASSEMBLY, GREENHOUSE_SOURCES, GREENHOUSE_TILTS, greenhouseRoof } from "../build/greenhouse.js";
+import { makeGreenhouse, unmakeGreenhouse } from "../build/greenhouseEdit.js";
 import { findRatio, ratioValue, roomProportion } from "../build/ratios.js";
 import { ROOM_SHAPES, WALL_RATIOS, ratioWallEnd, shapedRoomCorner } from "../build/shapeTools.js";
 import { lockPhrase, releaseEditedLocks, resizeRoom, snapRoomToRatio, solveConstraints, unlink } from "../build/constraints.js";
@@ -224,6 +226,9 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   let catalogId = "door-30";
   // Proportion for the Room tool (width : depth inside) and the Wall tool (× the wall it starts from).
   let roomShape = "free";
+  // Room tool: draw an ordinary room or a greenhouse (glass walls, glass roof).
+  let roomKind = "room";
+  let greenhouseWarm = false;
   let wallRatio = "free";
   let snapOn = false;
   // Alignment snapping: dragged corners click onto other things' edges and sizes. On unless turned off.
@@ -947,6 +952,31 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   pushViews();
   if (startRepairs) window.setTimeout(() => announce(repairText(startRepairs), false), 0);
 
+  /** Room card: Room or Greenhouse, and for a greenhouse its heat and roof angle. */
+  function roomTypeHtml(room) {
+    const glass = !!room.greenhouse;
+    const kinds = `<div class="swatch-row">
+      <button type="button" class="chip" data-card-room-kind="room" aria-pressed="${!glass}">Room</button>
+      <button type="button" class="chip" data-card-room-kind="greenhouse" aria-pressed="${glass}">🌱 Greenhouse</button>
+    </div>`;
+    if (!glass) return `<section class="card-section"><p class="opt-label">Type</p>${kinds}</section>`;
+    const roof = greenhouseRoof(house, room);
+    const warm = areaKind(room) === "heated";
+    const tilt = roof?.tilt;
+    const rule = GREENHOUSE_TILTS.find((item) => item.id === (tilt?.rule || "winter"));
+    const source = GREENHOUSE_SOURCES[rule?.source];
+    return `<section class="card-section">
+      <p class="opt-label">Type</p>${kinds}
+      <div class="swatch-row">
+        <button type="button" class="chip" data-card-warm="false" aria-pressed="${!warm}">Unheated sunspace</button>
+        <button type="button" class="chip" data-card-warm="true" aria-pressed="${warm}">Heated</button>
+      </div>
+      <p class="opt-label">Glass roof angle</p>
+      <div class="swatch-row">${GREENHOUSE_TILTS.map((item) => `<button type="button" class="chip" data-card-tilt="${item.id}" aria-pressed="${item.id === tilt?.rule}" title="${escapeAttr(item.title)}">${item.label}</button>`).join("")}</div>
+      ${roof ? `<p class="fine">${Math.round(tilt.degrees)}° from level at ${escapeHtml(tilt.placeName)} (${tilt.lat.toFixed(1)}° N), low side south. ${plainFeet(roof.eave)} at the south wall, ${plainFeet(roof.peak)} at the north side. ${escapeHtml(rule?.title || "")}. Source: <a href="${escapeAttr(source?.url || "")}" target="_blank" rel="noopener">${escapeHtml(source?.name || "")}</a></p>` : ""}
+    </section>`;
+  }
+
   function repairText(count) {
     return `This plan had ${count === 1 ? "a field" : `${count} fields`} the app doesn't use, such as one an earlier bug wrote onto new windows. ${count === 1 ? "It was" : "They were"} dropped so the plan opens; nothing you drew changed.`;
   }
@@ -1017,7 +1047,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const shape = shapeChoice(ROOM_SHAPES, roomShape);
     if (!shape || !end) return end;
     const thickness = (outward) => {
-      const id = suggestAssemblyId(start, end, assemblyExplicit ? assemblyId : DEFAULT_EXTERIOR_ID, assemblyExplicit, outward);
+      const id = roomKind === "greenhouse" ? GREENHOUSE_ASSEMBLY : suggestAssemblyId(start, end, assemblyExplicit ? assemblyId : DEFAULT_EXTERIOR_ID, assemblyExplicit, outward);
       return Number(assemblyById[id]?.thickness) || 0;
     };
     const corner = shapedRoomCorner(start, end, shape.value, thickness);
@@ -2088,19 +2118,26 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       finishWall(current);
     } else if (current.kind === "room" && current.moved && current.end) {
       const before = house;
-      const id = assemblyExplicit ? assemblyId : DEFAULT_EXTERIOR_ID;
+      const glass = roomKind === "greenhouse";
+      const id = glass ? GREENHOUSE_ASSEMBLY : (assemblyExplicit ? assemblyId : DEFAULT_EXTERIOR_ID);
       const laid = addRoomRectangle(before, current.start, current.end, id, { clip: false });
       const added = addRoomRectangle(before, current.start, current.end, id, { clip: true });
       if (added.house !== before && laid.house !== before) {
         const fresh = laid.house.walls.filter((wall) => !before.walls.some((old) => old.id === wall.id)).map((wall) => wall.id);
         const contact = contactAt(laid.house, fresh.flatMap((wall) => [{ wall, end: "start" }, { wall, end: "end" }]), fresh);
+        const centre = { x: (current.start.x + current.end.x) / 2, y: (current.start.y + current.end.y) / 2 };
+        const asDrawn = (next) => {
+          if (!glass) return next;
+          const room = (next.rooms || []).find((item) => item.polygon?.length >= 3 && inside(centre, item.polygon));
+          return room ? makeGreenhouse(next, room.id, { heated: greenhouseWarm }) : next;
+        };
         commitJoinChoice({
           before,
-          lay: syncRooms(laid.house),
-          clip: syncRooms(added.house),
+          lay: asDrawn(syncRooms(laid.house)),
+          clip: asDrawn(syncRooms(added.house)),
           contact,
           clipped: current.clip !== false && contact,
-          what: "Drew a room",
+          what: glass ? "Drew a greenhouse" : "Drew a room",
         });
       } else {
         warnings = added.warnings;
@@ -3958,7 +3995,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const pipeRates = plumbingLabor(house);
     const ghostCount = (house.electrical?.devices || []).filter((item) => item.ghost).length;
     const fixtureGhosts = (house.plumbing?.fixtures || []).filter((item) => item.ghost).length;
-    const key = `${tool === "site" ? `${improveUi.lotBusy}|${improveUi.lotNote}|${house.site?.label || ""}|` : ""}${mode}|${tool}|${selection?.type || ""}|${selection?.id || ""}|${catalogId}|${roomShape}|${wallRatio}|${figureKind}|${guidesOn}|${deviceKind}|${pumpSupply}|${rates.perDevice}|${rates.panel}|${rates.perFoot}|${ghostCount}|${fixtureKind}|${fixtureGhosts}|${pipeRates.perFixture}|${house.plumbing?.supplyMethod || "manifold"}|${siteKind}|${siteGhosts.map((item) => item.kind).join(",")}|${house.site?.well?.kind || ""}|${house.site?.septic?.kind || ""}|${suggestNote}|${panelGhost ? "panel" : ""}|${suggestKind || ""}|${templateId}|${templateTurns}|${furnishKind}|${columnSize}|${columnShape}|${columnRow}|${columnSpacing}|${roofBuilding}|${tool === "solar" || tool === "roof" ? `${houseStamp(house)}|${JSON.stringify(solarUi)}|${getViewState().phase}|${getViewState().layers?.future}` : ""}`;
+    const key = `${tool === "site" ? `${improveUi.lotBusy}|${improveUi.lotNote}|${house.site?.label || ""}|` : ""}${mode}|${tool}|${selection?.type || ""}|${selection?.id || ""}|${catalogId}|${roomShape}|${roomKind}|${greenhouseWarm}|${wallRatio}|${figureKind}|${guidesOn}|${deviceKind}|${pumpSupply}|${rates.perDevice}|${rates.panel}|${rates.perFoot}|${ghostCount}|${fixtureKind}|${fixtureGhosts}|${pipeRates.perFixture}|${house.plumbing?.supplyMethod || "manifold"}|${siteKind}|${siteGhosts.map((item) => item.kind).join(",")}|${house.site?.well?.kind || ""}|${house.site?.septic?.kind || ""}|${suggestNote}|${panelGhost ? "panel" : ""}|${suggestKind || ""}|${templateId}|${templateTurns}|${furnishKind}|${columnSize}|${columnShape}|${columnRow}|${columnSpacing}|${roofBuilding}|${tool === "solar" || tool === "roof" ? `${houseStamp(house)}|${JSON.stringify(solarUi)}|${getViewState().phase}|${getViewState().layers?.future}` : ""}`;
     syncReviewPreview();
     if (tool === "improve") {
       const improveKey = `improve|${houseStamp(house)}|${[...improveUi.shown].join(",")}|${[...improveUi.dismissed].join(",")}|${improveUi.open}|${improveUi.showDismissed}|${improveUi.lotBusy}|${improveUi.lotNote}|${getViewState().phase}|${getViewState().layers?.future}`;
@@ -4061,8 +4098,21 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
             ? "Start on a wall end. The new wall matches that wall's length."
             : `Start on a wall end. The new wall is ${chosen.label} × that wall, or that wall ÷ ${chosen.label}, whichever is nearer your cursor.`)
           : "Drag any length.");
-      box.innerHTML = `
+      const typeHtml = isRoom ? `
         <section class="opt-section">
+          <p class="opt-label">Room type</p>
+          <div class="swatch-row">
+            <button type="button" class="chip" data-room-kind="room" aria-pressed="${roomKind === "room"}">Room</button>
+            <button type="button" class="chip" data-room-kind="greenhouse" aria-pressed="${roomKind === "greenhouse"}">🌱 Greenhouse</button>
+          </div>
+          ${roomKind === "greenhouse" ? `<div class="swatch-row">
+            <button type="button" class="chip" data-greenhouse-warm="false" aria-pressed="${!greenhouseWarm}">Unheated sunspace</button>
+            <button type="button" class="chip" data-greenhouse-warm="true" aria-pressed="${greenhouseWarm}">Heated, inside the house</button>
+          </div>
+          <p class="fine opt-hint">Glass walls in a timber frame and a glass roof that slopes down to the south at the sun angle. A wall it shares with the house stays as it is. Drag its walls or type a size on its card to resize.</p>` : ""}
+        </section>` : "";
+      box.innerHTML = `${typeHtml}
+        <section class="opt-section"${isRoom && roomKind === "greenhouse" ? " hidden" : ""}>
           <p class="opt-label">Wall type</p>
           <div class="swatch-row">${assemblies.map((item) => `<button type="button" class="chip" data-assembly="${item.id}" aria-pressed="${item.id === assemblyId}"><span class="swatch" style="background:${item.swatch}"></span>${item.short}</button>`).join("")}
             <button type="button" class="info-btn" id="assembly-info" aria-expanded="false" aria-label="About this wall type">i</button>
@@ -4130,6 +4180,21 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   }
 
   function onHudClick(event) {
+    const kindChip = event.target.closest("button[data-room-kind]");
+    if (kindChip) {
+      roomKind = kindChip.dataset.roomKind;
+      optionsKey = "";
+      announce(roomKind === "greenhouse" ? "Greenhouse: drag a rectangle. Glass walls, glass roof facing the sun." : "Room: drag a rectangle.", false);
+      publish();
+      return;
+    }
+    const warmChip = event.target.closest("button[data-greenhouse-warm]");
+    if (warmChip) {
+      greenhouseWarm = warmChip.dataset.greenhouseWarm === "true";
+      optionsKey = "";
+      publish();
+      return;
+    }
     const assembly = event.target.closest("button[data-assembly]");
     if (assembly) {
       assemblyId = assembly.dataset.assembly;
@@ -5127,6 +5192,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
           <p class="opt-label">Shape <span class="shape-now">${escapeHtml(ratio ? `now ${ratio.toFixed(2)} : 1` : "")}</span></p>
           <div class="swatch-row">${shapeChips}</div>
         </section>
+        ${roomTypeHtml(room)}
         <section class="card-section">
           <p class="opt-label">Floor height</p>
           <div class="swatch-row">${FLOOR_LEVELS.map(([level, label]) => `<button type="button" class="chip" data-floor-level="${level}" aria-pressed="${Math.abs((Number(room.floorLevel) || 0) - level) < 0.01}">${label}</button>`).join("")}</div>
@@ -5187,6 +5253,28 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         commit(next, house, "changing a floor height");
         publish();
       };
+      inspector.querySelectorAll("[data-card-room-kind]").forEach((button) => button.addEventListener("click", () => {
+        const glass = button.dataset.cardRoomKind === "greenhouse";
+        if (glass === !!room.greenhouse) return;
+        const next = glass ? makeGreenhouse(house, room.id, { heated: false }) : unmakeGreenhouse(house, room.id);
+        commit(next, house, glass ? "making it a greenhouse" : "making it a room again");
+        announce(glass
+          ? "Now a greenhouse: its own walls are glass, and it has a glass roof facing the sun. A wall it shares with the house stays as it is."
+          : "Now an ordinary heated room. Its glass walls went back to the default outside wall.");
+        publish();
+      }));
+      inspector.querySelectorAll("[data-card-warm]").forEach((button) => button.addEventListener("click", () => {
+        const heated = button.dataset.cardWarm === "true";
+        commit(makeGreenhouse(house, room.id, { heated }), house, heated ? "heating the greenhouse" : "making the greenhouse unheated");
+        announce(heated ? "Heated: it counts in the heated floor area." : "Unheated sunspace: it doesn't count in the heated floor area.");
+        publish();
+      }));
+      inspector.querySelectorAll("[data-card-tilt]").forEach((button) => button.addEventListener("click", () => {
+        commit(makeGreenhouse(house, room.id, { tilt: button.dataset.cardTilt }), house, "changing the glass roof angle");
+        const roof = greenhouseRoof(house, house.rooms.find((item) => item.id === room.id));
+        if (roof) announce(`Glass roof at ${Math.round(roof.tilt.degrees)}°: ${plainFeet(roof.peak)} at its high side.`);
+        publish();
+      }));
       inspector.querySelectorAll("[data-floor-level]").forEach((button) => {
         button.addEventListener("click", () => setFloor(Number(button.dataset.floorLevel)));
       });
@@ -6168,7 +6256,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
 
   function paintTutorial() {
     const dismissed = getViewState().dismissedHints || {};
-    const text = mode === "build" ? TOOL_HINTS[tool] : "";
+    const text = mode === "build" ? (tool === "room" && roomKind === "greenhouse" ? "Drag a rectangle. Its walls and roof are glass; the roof slopes down to the south." : TOOL_HINTS[tool]) : "";
     tutorial.hidden = !text || dismissed[tool];
     if (tutorial.hidden) return;
     tutorial.className = "tool-hint";

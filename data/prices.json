@@ -1629,6 +1629,19 @@
       "note": "Screens are made to order; no published price per square foot was checked."
     },
     {
+      "id": "greenhouse-glazing",
+      "kind": "material",
+      "category": "finishes",
+      "name": "Greenhouse glass in a timber frame (walls and roof)",
+      "unit": "square foot",
+      "amount": null,
+      "sourceName": "Price needed",
+      "sourceType": "published-price",
+      "url": "",
+      "dateChecked": "2026-12-05",
+      "note": "No published price per square foot of glazed timber greenhouse wall or roof was checked."
+    },
+    {
       "id": "timber-column",
       "kind": "material",
       "category": "timber",
