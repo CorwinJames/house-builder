@@ -1411,10 +1411,10 @@ button:focus-visible {
 
 /* Top bar order on a wide screen: view controls left, file and account far right. */
 @media (min-width: 861px) {
-  .brand { order: 1; }
   .app-menu > .mode-switch { order: 2; }
   .app-menu > .controls { order: 3; }
-  .status-meta { order: 4; }
+  /* The chips sit right, next to File. */
+  .sample-chip:not([hidden]), .sample-chip[hidden] + .cost-chip { margin-left: auto; }
   .sample-chip { order: 5; }
   .cost-chip { order: 6; }
   .warn-chip { order: 7; }
@@ -1841,3 +1841,11 @@ button:focus-visible {
 .lot-form input { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(42, 36, 27, 0.2); font: inherit; background: rgba(255, 255, 255, 0.8); }
 .lot-finder { display: grid; gap: 6px; }
 .measure-tile.is-static strong { font-size: 0.88rem; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* "1 issue" opens the list of issues on the card, each with the way to fix it. */
+button.status-chip { font: inherit; cursor: pointer; border: 0; }
+button.status-chip::after { content: " ▾"; }
+button.status-chip[aria-expanded="true"]::after { content: " ▴"; }
+.card-issues { display: grid; gap: 6px; margin: 4px 0 8px; }
+.card-issues .issue-row { padding: 6px 8px; border-radius: 8px; background: rgba(196, 101, 74, 0.08); }
+.flash-field { outline: 2px solid var(--clay); outline-offset: 2px; }

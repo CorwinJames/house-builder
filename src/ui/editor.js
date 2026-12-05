@@ -400,6 +400,25 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
 
   const hud = document.querySelector("#build-hud");
   const inspector = document.querySelector("#inspector");
+  // "1 issue" on a card opens what's wrong and the way to fix it.
+  inspector.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-show-issues]");
+    if (!chip) return;
+    const list = inspector.querySelector(".card-issues");
+    const fold = inspector.querySelector(".issues-fold");
+    const cards = inspector.querySelector(".issue-card");
+    let open = true;
+    if (list) {
+      list.hidden = !list.hidden;
+      open = !list.hidden;
+    } else if (fold) {
+      fold.open = !fold.open;
+      open = fold.open;
+    }
+    chip.setAttribute("aria-expanded", String(open));
+    const shown = list || fold || cards;
+    if (open && shown) shown.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
   const tutorial = document.querySelector("#build-tutorial");
   document.querySelector("#tool-row").innerHTML = TOOLS.map((item) => (
     `<button type="button" class="tool" data-tool="${item.id}" title="${item.tip}"><span class="tool-icon" aria-hidden="true">${item.icon}</span><span>${item.label}</span></button>`
@@ -4458,6 +4477,28 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       startSuggest("electrical");
       return;
     }
+    if (finding.fix.id === "pick-material") {
+      choose({ type: "wall", id: finding.target.id });
+      publish();
+      const field = inspector.querySelector("#wall-material");
+      if (field) {
+        field.classList.add("flash-field");
+        field.focus();
+        field.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        window.setTimeout(() => field.classList.remove("flash-field"), 2400);
+      }
+      announce(finding.fix.explain, false);
+      return;
+    }
+    if (finding.fix.id === "select-other-wall") {
+      const other = house.walls.find((item) => item.id === finding.fix.wallId);
+      if (!other) return;
+      plan.focus((other.start.x + other.end.x) / 2, (other.start.y + other.end.y) / 2);
+      choose({ type: "wall", id: other.id });
+      announce(finding.fix.result, false);
+      publish();
+      return;
+    }
     const next = applyFix(house, finding);
     if (!next) {
       showFinding(finding);
@@ -4894,7 +4935,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         ? "0° points east and the angle turns counterclockwise."
         : `${formatDegrees(info.joinAngle)} from the wall it meets. 0° points east and the angle turns counterclockwise.`;
       inspector.innerHTML = `
-        ${gameHead("Wall", warnings.filter((item) => item.target?.id === wall.id))}
+        ${gameHead("Wall", warnings.filter((item) => item.target?.id === wall.id), { list: true })}
         <label class="card-field material-field">
           <span class="swatch" style="background:${escapeAttr(assembly?.swatch || "#ccc")}"></span>
           <select id="wall-material" aria-label="Material">${assemblies.map((item) => `<option value="${item.id}" ${item.id === wall.assemblyId ? "selected" : ""}>${escapeHtml(item.name || item.short)}</option>`).join("")}</select>
@@ -4926,6 +4967,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         ${selectionCostHtml(house, selection)}
         ${quietDelete("Delete wall")}
       `;
+      bindFindingFixes(inspector);
       inspector.querySelector("#angle-help-toggle")?.addEventListener("click", (event) => {
         event.preventDefault();
         const help = inspector.querySelector("#angle-help");
@@ -5922,7 +5964,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const suggestion = solar?.suggestion;
     const tile = (id, value, label) => `<label class="measure-tile"><input id="${id}" value="${escapeAttr(plainFeet(value))}" autocomplete="off" inputmode="decimal" /><span>${label}</span></label>`;
     inspector.innerHTML = `
-      ${gameHead(`${isWindow ? "Window" : opening.style === "folding" ? "Folding glass wall" : "Door"} · ${compassName(facing.azimuth)} wall`, warnings.filter((item) => item.target?.id === opening.id))}
+      ${gameHead(`${isWindow ? "Window" : opening.style === "folding" ? "Folding glass wall" : "Door"} · ${compassName(facing.azimuth)} wall`, warnings.filter((item) => item.target?.id === opening.id), { list: true })}
       ${isWindow ? "" : `<div class="swatch-row">${DOOR_STYLES.map(([id, label]) => `<button type="button" class="chip" data-door-style="${id}" aria-pressed="${(opening.style || "swing") === id}">${label}</button>`).join("")}</div>`}
       ${opening.style === "folding" ? `<p class="fine">${foldingPanels(opening.width)} glass panels, about ${escapeHtml(plainFeet(opening.width / foldingPanels(opening.width)))} each, that fold and stack to the sides. Over 16 ft the header becomes a beam the engineer sizes.</p>` : ""}
       <div class="measure-tiles op-tiles">

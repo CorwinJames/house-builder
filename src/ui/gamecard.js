@@ -9,11 +9,17 @@ export function escapeHtml(value) {
 export function statusChip(issues) {
   const count = (issues || []).filter((item) => item.severity !== "tip").length;
   if (!count) return `<span class="status-chip ok">Up to code</span>`;
-  return `<span class="status-chip bad">${count} issue${count === 1 ? "" : "s"}</span>`;
+  return `<button type="button" class="status-chip bad" data-show-issues aria-expanded="false" title="What's wrong and how to fix it">${count} issue${count === 1 ? "" : "s"}</button>`;
 }
 
-export function gameHead(title, issues) {
-  return `<header class="game-head"><h2>${escapeHtml(title)}</h2>${statusChip(issues)}</header>`;
+/**
+ * A card's title and its status. With `list`, the issues sit under the title,
+ * hidden until the "1 issue" chip is clicked, each with the way to fix it.
+ */
+export function gameHead(title, issues, { list = false } = {}) {
+  const shown = (issues || []).filter((item) => item.severity !== "tip");
+  const rows = list && shown.length ? `<div class="card-issues" hidden>${issueRows(shown)}</div>` : "";
+  return `<header class="game-head"><h2>${escapeHtml(title)}</h2>${statusChip(issues)}</header>${rows}`;
 }
 
 export function statTiles(tiles) {

@@ -13,7 +13,9 @@ export function geometryWarnings(house) {
         severity: "warn",
         code: "geometry.short-wall",
         message: "This wall is too short.",
+        why: "It's under 5 in. long, which is usually a leftover from a click or a drag.",
         target: { type: "wall", id: wall.id },
+        fix: { id: "show-wall", label: "Show me", explain: "Delete it with Delete wall at the bottom of the wall card. Undo brings it back." },
       });
     }
     for (let j = i + 1; j < house.walls.length; j += 1) {
@@ -24,7 +26,15 @@ export function geometryWarnings(house) {
         severity: "warn",
         code: "geometry.overlap",
         message: "Two walls overlap.",
+        why: "Another wall is drawn on top of this one along the same line, so the plan counts the wall twice.",
         target: { type: "wall", id: wall.id },
+        fix: {
+          id: "select-other-wall",
+          wallId: other.id,
+          label: "Show the other wall",
+          explain: "Select the wall on top of this one. If it's a copy, delete it with Delete wall at the bottom of its card.",
+          result: "This is the other wall on the same line. If it's a copy, Delete wall at the bottom of this card removes it, and Undo brings it back.",
+        },
       });
     }
   }

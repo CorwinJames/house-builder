@@ -59,6 +59,7 @@ Read the code before you change anything. Don't trust this brief on implementati
 - **Plan schema 7:** furniture icons, labels, site features, and outdoor and study areas.
 
 ## Known leftovers and open questions
+- The hempcrete wall check reads Table R402.1.3's R-20+5 as R-25 in total (src/rules/code.js wallInsulation). That reading is an assumption waiting on James.
 - A saved plan that fails the schema check is copied to localStorage key `house-builder.document.v2.unreadable` before the sample loads; fields the schema doesn't know are dropped on open (with a note). Any new field an edit writes must be added to schemas/house.schema.json first.
 - Google tokens last about an hour and there is no server for a refresh token, so after an hour away Drive still needs one click. While the Cloud app is in Testing, consent can also expire after about 7 days.
 - The phone layout got the same floating dock but was only checked in a phone-sized test browser, not on James's phone.

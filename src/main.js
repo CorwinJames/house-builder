@@ -33,15 +33,6 @@ const app = document.querySelector("#app");
 app.innerHTML = `
   <div class="shell">
     <header class="topbar">
-      <div class="brand">
-        <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
-          <rect width="36" height="36" rx="10" fill="#F3D2C6"/>
-          <path d="M6 18 L18 8 L30 18 V29 H6 Z" fill="#C4654A"/>
-          <path d="M6 18 L18 8 L30 18" fill="none" stroke="#2F5D45" stroke-width="2"/>
-          <rect x="15" y="21" width="6" height="8" fill="#F7F3EB"/>
-        </svg>
-        <h1>House Builder</h1>
-      </div>
       <div class="app-menu" id="app-menu">
         <div class="mode-switch" id="mode-seg" role="group" aria-label="View or build">
           <button type="button" data-mode="view">View</button>
@@ -87,7 +78,6 @@ app.innerHTML = `
           <input id="import-site-file" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
-      <p id="status-meta" class="status-meta"></p>
       <p class="sample-chip" hidden title="Sample layout · not a final design">Sample · not final</p>
       <button type="button" id="cost-chip" class="cost-chip" title="Materials and labor">
         <span id="cost-figure">—</span>
