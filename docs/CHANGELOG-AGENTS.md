@@ -3,7 +3,7 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
-2026-12-05 | Claude | PR_LINK | Furnish → Bath: Bathtub, alcove 60 × 30 × 16 in. (Wayfair's average alcove size), long side to the wall, plan and 3D symbol; against a wall it is the plumbing tub point (drain, hot and cold) like the shower. | Only the standard alcove size; freestanding or soaking tubs not added.
+2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/66 | Furnish → Bath: Bathtub, alcove 60 × 30 × 16 in. (Wayfair's average alcove size), long side to the wall, plan and 3D symbol; against a wall it is the plumbing tub point (drain, hot and cold) like the shower. | Only the standard alcove size; freestanding or soaking tubs not added.
 
 2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/65 | Square footage back in the top bar: a chip before the cost reads "N sq ft heated · M covered" (heated follows Phase 1 / Full house; covered is the whole house, as the old line had it); hovering shows the old full summary. PR #62 had removed the whole summary line, square feet included, when Sophie asked for the explainer summary to go. | None.
 
