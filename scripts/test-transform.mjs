@@ -4,7 +4,7 @@ import { decorateHouse } from "../src/build/walls.js";
 import { syncRooms } from "../src/build/rooms.js";
 import { polygonArea } from "../src/lib/geom.js";
 import {
-  duplicateSelection, flipSelection, rotateSelection, selectionBounds, selectionSet, shiftContents, nudgeSelection,
+  clearLanding, duplicateSelection, flipSelection, rotateSelection, selectionBounds, selectionSet, shiftContents, nudgeSelection,
 } from "../src/build/transform.js";
 
 const sample = JSON.parse(readFileSync(new URL("../data/sample-house.json", import.meta.url)));
@@ -96,6 +96,25 @@ check("duplicating makes new walls, doors, and rooms beside the old ones", () =>
   const synced = syncRooms(copy);
   assert.ok(synced.rooms.some((r) => /copy/.test(r.name || "")), "the copy keeps a name");
   assert.ok(copy.joins.length >= house.joins.length);
+});
+
+check("paste lands on clear ground: never on another room or the original", () => {
+  const house = fresh();
+  const set = selectionSet(house, [{ type: "room", id: "bathroom" }]);
+  const box = selectionBounds(house, set);
+  // Pointer over the living room right next to it: the copy must not land there.
+  const onTop = clearLanding(house, set, 6, -8);
+  assert.ok(onTop.moved, "it moves off the rooms under the pointer");
+  const { house: pasted, picks } = duplicateSelection(house, set, onTop.dx, onTop.dy, makeId);
+  const newWalls = pasted.walls.filter((w) => picks.some((p) => p.type === "wall" && p.id === w.id));
+  const boxOf = (w) => ({ x0: Math.min(w.start.x, w.end.x) - w.thickness / 2, x1: Math.max(w.start.x, w.end.x) + w.thickness / 2, y0: Math.min(w.start.y, w.end.y) - w.thickness / 2, y1: Math.max(w.start.y, w.end.y) + w.thickness / 2 });
+  const hits = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  for (const wall of newWalls) for (const old of house.walls) assert.ok(!hits(boxOf(wall), boxOf(old)), `${wall.id} clear of ${old.id}`);
+  // It stays close to where the pointer was, not across the plan.
+  assert.ok(Math.hypot(onTop.dx - 6, onTop.dy + 8) < box.width + box.depth + 10, `near the pointer (${onTop.dx}, ${onTop.dy})`);
+  // Pointer over empty ground far away: it lands right there.
+  const open = clearLanding(house, set, 200, 0);
+  assert.deepEqual(open, { dx: 200, dy: 0, moved: false });
 });
 
 if (failed) { console.error(`\n${failed} failed`); process.exit(1); }
