@@ -28,7 +28,7 @@ import {
 } from "../build/walls.js";
 import { syncRooms } from "../build/rooms.js";
 import { nextId } from "../build/ids.js";
-import { duplicateSelection, freeOffset, flipSelection, isEmptySet, nudgeSelection, rotateSelection, selectionBounds, selectionSet, separateSelection, shiftContents, scaleSelection, stretchSelection } from "../build/transform.js";
+import { clearLanding, duplicateSelection, freeOffset, flipSelection, isEmptySet, nudgeSelection, rotateSelection, selectionBounds, selectionSet, separateSelection, shiftContents, scaleSelection, stretchSelection } from "../build/transform.js";
 import { clipToOne, clipTogether, detachWalls, endsAt, partnersOf, pruneJoins, unclipEnd } from "../build/clips.js";
 import { SCALE_FIGURES, makeFigure, scaleFigure } from "../build/scaleFigures.js";
 import { CLIMATE_RULES, climateClass, compassName, degreeDays, designPlace, noonSun, wallFacing, windowSolar } from "../sun/passive.js";
@@ -3086,14 +3086,20 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       }
       const target = pointerWorld || { x: clipboard.anchor.x + 4, y: clipboard.anchor.y };
       const step = snapOn ? grid : 0.25;
-      const dx = Math.round((target.x - clipboard.anchor.x) / step) * step;
-      const dy = Math.round((target.y - clipboard.anchor.y) / step) * step;
+      // Land at the pointer if the ground is clear, else the clear spot nearest it.
+      const landing = clearLanding(source, set,
+        Math.round((target.x - clipboard.anchor.x) / step) * step,
+        Math.round((target.y - clipboard.anchor.y) / step) * step,
+        Math.max(step, 1));
+      const { dx, dy } = landing;
       const result = duplicateSelection(source, set, dx, dy, nextId);
       holdCamera();
       commit(syncRooms(result.house), house, "pasting");
       applyPicks(result.picks);
       prunePicks();
-      announce(`Pasted ${selectionSummary(set)}.`);
+      announce(landing.moved
+        ? `Pasted ${selectionSummary(set)} on the clear ground nearest the pointer, so it doesn't join what's there. Drag it where you want it.`
+        : `Pasted ${selectionSummary(set)}.`);
       publish();
       return;
     }

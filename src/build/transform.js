@@ -296,6 +296,59 @@ export function nudgeSelection(house, set, dx, dy, options = {}) {
  * dropped on other rooms fused its walls with theirs (and moving it then tore
  * pieces off them). Returns { dx, dy, side }.
  */
+/** Boxes of every wall and room a copy of `set` must not land on (the originals too when `self`). */
+function landingObstacles(house, set, self) {
+  const obstacles = [];
+  for (const wall of house.walls || []) {
+    if (!self && set.walls.has(wall.id)) continue;
+    const t = (Number(wall.thickness) || 0.5) / 2;
+    obstacles.push({
+      x0: Math.min(wall.start.x, wall.end.x) - t, x1: Math.max(wall.start.x, wall.end.x) + t,
+      y0: Math.min(wall.start.y, wall.end.y) - t, y1: Math.max(wall.start.y, wall.end.y) + t,
+    });
+  }
+  for (const room of house.rooms || []) {
+    if ((!self && set.rooms.has(room.id)) || !(room.polygon || []).length) continue;
+    const xs = room.polygon.map((p) => p.x);
+    const ys = room.polygon.map((p) => p.y);
+    obstacles.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  }
+  return obstacles;
+}
+
+/**
+ * Where a pasted copy of `set` can land: at (dx, dy) when that ground is
+ * clear, otherwise the clear spot nearest to it, a `step` at a time. A copy
+ * dropped on top of other walls and rooms used to fuse with them, and dragging
+ * it then dragged their walls too. Returns { dx, dy, moved }.
+ */
+export function clearLanding(house, set, dx, dy, step = 1) {
+  const box = selectionBounds(house, set);
+  if (!box || !set.walls?.size) return { dx, dy, moved: false };
+  const pad = (Math.max(0, ...(house.walls || []).filter((w) => set.walls.has(w.id)).map((w) => Number(w.thickness) || 0)) / 2) + 0.5;
+  const obstacles = landingObstacles(house, set, true);
+  const clear = (ox, oy) => {
+    const b = { x0: box.x0 + ox - pad, x1: box.x1 + ox + pad, y0: box.y0 + oy - pad, y1: box.y1 + oy + pad };
+    return !obstacles.some((o) => o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0);
+  };
+  if (clear(dx, dy)) return { dx, dy, moved: false };
+  const reach = Math.ceil((Math.max(box.width, box.depth) * 3 + 40) / step);
+  for (let ring = 1; ring <= reach; ring += 1) {
+    let best = null;
+    for (let i = -ring; i <= ring; i += 1) {
+      for (const [ix, iy] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
+        const ox = dx + ix * step;
+        const oy = dy + iy * step;
+        const d = Math.hypot(ix, iy);
+        if ((!best || d < best.d) && clear(ox, oy)) best = { dx: ox, dy: oy, d };
+      }
+    }
+    if (best) return { dx: best.dx, dy: best.dy, moved: true };
+  }
+  const far = freeOffset(house, set);
+  return { dx: far.dx, dy: far.dy, moved: true };
+}
+
 export function freeOffset(house, set, gap = 2) {
   const box = selectionBounds(house, set);
   if (!box) return { dx: 0, dy: 0, side: "east" };
