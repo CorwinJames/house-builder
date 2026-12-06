@@ -94,36 +94,48 @@ for (const rowId of ["paper-screen", "earth-infill", "timber-column", "raised-fl
 
 console.log(`templates: ${TEMPLATES.length} templates place, roof, turn, and cost`);
 
-// Our passive house: the porch lets the Dec 21 noon sun reach the whole south glass and keeps the Jun 21 noon sun off it.
+// Melliodora and the Pagosa Springs ambient house.
 {
-  const { sunObstacles, litRange } = await import("../src/sun/rays.js");
-  const { sunVector } = await import("../src/sun/solar.js");
-  const ours = TEMPLATES.find((t) => t.id === "ours-passive");
-  const g = templateGeometry(ours);
-  const area = g.rooms.filter((room) => room.kind === "heated").reduce((sum, room) => sum + Math.abs(polygonArea(room.polygon)), 0);
-  assert.ok(Math.abs(area - 1800) < 60, `about 1,800 sq ft of floor inside the walls (${area})`);
-  const placed = placeTemplate(base, ours, { x: 300, y: 300 }, 0, id).house;
+  const { default: Ajv } = await import("ajv/dist/2020.js");
+  const { default: schema } = await import("../schemas/house.schema.json", { with: { type: "json" } });
+  const { decorateHouse } = await import("../src/build/walls.js");
+  const { greenhouseRoof } = await import("../src/build/greenhouse.js");
+  const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  assert.ok(!TEMPLATES.some((t) => t.id === "ours-passive"), "Ours is gone");
+
+  const mell = TEMPLATES.find((t) => t.id === "melliodora");
+  assert.equal(templateGeometry(mell).warnings.length, 0, `Melliodora openings all land: ${templateGeometry(mell).warnings}`);
+  const m = placeTemplate(base, mell, { x: 300, y: 300 }, 0, id).house;
+  assert.ok(validate(decorateHouse(structuredClone(m))), `Melliodora matches the schema: ${JSON.stringify(validate.errors?.slice(0, 2))}`);
+  const gh = m.rooms.find((room) => room.greenhouse);
+  assert.ok(gh && gh.areaKind === "covered", "Melliodora's greenhouse is an unheated greenhouse");
+  assert.ok(greenhouseRoof(m, gh), "with its own glass roof");
   const baseIds = new Set(base.walls.map((wall) => wall.id));
-  const mineWalls = placed.walls.filter((wall) => !baseIds.has(wall.id) && wall.assemblyId === "hempcrete-exterior");
-  const southY = Math.min(...mineWalls.map((wall) => Math.min(wall.start.y, wall.end.y)));
-  const south = placed.openings.filter((o) => o.type === "window").filter((o) => {
-    const wall = mineWalls.find((w) => w.id === o.wallId);
-    return wall && Math.abs(wall.start.y - southY) < 0.01 && Math.abs(wall.end.y - southY) < 0.01;
-  });
-  assert.equal(south.length, 5, "five south windows");
-  const lat = 48.117; // Port Townsend
-  for (const [label, el, check] of [
-    ["Dec 21 noon", 90 - lat - 23.44, (r, o) => r && r[0] <= o.sill + 0.01 && r[1] >= o.sill + o.height - 0.01],
-    ["Jun 21 noon", 90 - lat + 23.44, (r) => !r],
-  ]) {
-    const obstacles = sunObstacles(placed, { up: true, vector: sunVector(180, el) }, { full: true });
-    for (const o of south) {
-      const wall = placed.walls.find((w) => w.id === o.wallId);
-      const dir = Math.sign(wall.end.x - wall.start.x);
-      const p = { x: wall.start.x + dir * (o.offset + o.width / 2), y: southY - wall.thickness / 2 - 0.02 };
-      const r = litRange(obstacles, p, o.sill, o.sill + o.height, wall);
-      assert.ok(check(r, o), `${label}: window at ${p.x.toFixed(1)} sunlit ${JSON.stringify(r)}`);
-    }
-  }
-  console.log(`ours: ${Math.round(area)} sq ft inside, winter sun in, summer sun out`);
+  const mine = m.walls.filter((wall) => !baseIds.has(wall.id));
+  assert.equal(mine.filter((wall) => wall.assemblyId === "greenhouse-glass").length, 3, "greenhouse: glass on three sides");
+  const ghSouth = Math.max(...gh.polygon.map((p) => p.y));
+  const shared = mine.filter((wall) => Math.abs(wall.start.y - wall.end.y) < 0.01 && Math.abs(wall.start.y - (ghSouth + 0.5)) < 0.6);
+  assert.ok(shared.length && shared.every((wall) => wall.assemblyId === "mudbrick-exterior"), `the house wall behind the greenhouse stays mudbrick: ${shared.map((w) => w.assemblyId)}`);
+  assert.ok(mine.some((wall) => wall.assemblyId === "mudbrick-interior"), "an inside mudbrick heat wall");
+  const mRows = takeoff(m);
+  assert.ok(mRows.some((r) => r.id === "mudbrick" && r.quantity > 0), "mudbrick is a cost line");
+  assert.ok(mRows.some((r) => r.id === "greenhouse-glazing" && r.quantity > 0), "greenhouse glass is a cost line");
+
+  const sharp = TEMPLATES.find((t) => t.id === "sharp-ambient");
+  const sg = templateGeometry(sharp);
+  assert.equal(sg.warnings.length, 0, `Sharp openings all land: ${sg.warnings}`);
+  const s = placeTemplate(base, sharp, { x: 300, y: 300 }, 0, id).house;
+  assert.ok(validate(decorateHouse(structuredClone(s))), `Sharp matches the schema: ${JSON.stringify(validate.errors?.slice(0, 2))}`);
+  const floor = sg.rooms.filter((room) => room.kind === "heated").reduce((sum, room) => sum + Math.abs(polygonArea(room.polygon)), 0);
+  // Unshaded south glass, gross: about 6% of the floor (the tour).
+  const sMine = s.walls.filter((wall) => !baseIds.has(wall.id));
+  const southY = Math.min(...sMine.filter((wall) => wall.assemblyId === "larsen-truss-exterior").map((wall) => Math.min(wall.start.y, wall.end.y)));
+  const southGlass = s.openings.filter((o) => o.type === "window").filter((o) => {
+    const wall = sMine.find((w) => w.id === o.wallId);
+    return wall && Math.abs(wall.start.y - southY) < 0.01 && Math.abs(wall.end.y - southY) < 0.01 && Math.min(wall.start.x, wall.end.x) < 300 + 44;
+  }).reduce((sum, o) => sum + o.width * o.height, 0);
+  const share = southGlass / floor;
+  assert.ok(share > 0.05 && share < 0.07, `south glass about 6% of the floor (${(share * 100).toFixed(1)}%)`);
+  assert.ok(takeoff(s).some((r) => r.id === "larsen-truss-wall" && r.quantity > 0), "Larsen-truss wall is a cost line");
+  console.log(`passive solar templates: Melliodora with a glass greenhouse; Sharp ${Math.round(floor)} sq ft, south glass ${(share * 100).toFixed(1)}% of floor`);
 }

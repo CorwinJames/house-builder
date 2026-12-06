@@ -1629,6 +1629,32 @@
       "note": "Screens are made to order; no published price per square foot was checked."
     },
     {
+      "id": "mudbrick",
+      "kind": "material",
+      "category": "walls",
+      "name": "Mudbrick (adobe) wall",
+      "unit": "cubic foot",
+      "amount": null,
+      "sourceName": "Price needed",
+      "sourceType": "published-price",
+      "url": "",
+      "dateChecked": "2026-12-05",
+      "note": "Mudbricks are often made on or near site; no published price per cubic foot of laid wall was checked."
+    },
+    {
+      "id": "larsen-truss-wall",
+      "kind": "material",
+      "category": "walls",
+      "name": "Larsen-truss superinsulated wall",
+      "unit": "square foot",
+      "amount": null,
+      "sourceName": "Price needed",
+      "sourceType": "published-price",
+      "url": "",
+      "dateChecked": "2026-12-05",
+      "note": "No published price per square foot of Larsen-truss wall was checked."
+    },
+    {
       "id": "greenhouse-glazing",
       "kind": "material",
       "category": "finishes",

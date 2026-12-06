@@ -5657,7 +5657,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
 
   function paintTemplateOptions(box) {
     const chosen = templateId ? templateById(templateId) : null;
-    const groups = ["Ours", "China", "Japan", "Korea"].filter((group) => TEMPLATES.some((item) => item.group === group)).map((group) => `
+    const groups = ["Passive solar", "China", "Japan", "Korea"].filter((group) => TEMPLATES.some((item) => item.group === group)).map((group) => `
       <p class="opt-label">${group}</p>
       <div class="tpl-grid">${TEMPLATES.filter((item) => item.group === group).map((item) => `
         <button type="button" class="tpl-card" data-template="${item.id}" aria-pressed="${item.id === templateId}" title="${escapeAttr(item.about)}">

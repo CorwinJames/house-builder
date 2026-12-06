@@ -75,6 +75,15 @@ export const TEMPLATE_SOURCES = {
   gasshoMlit: { name: "Japan Tourism Agency: Gasshō-zukuri, single-story houses with multiple levels", url: "https://www.mlit.go.jp/tagengo-db/common/001781892.pdf" },
   doma: { name: "JAANUS: doma", url: "https://projects.mcah.columbia.edu/jaanus/node/4790" },
   umaya: { name: "JAANUS: umaya", url: "https://projects.mcah.columbia.edu/jaanus/node/392" },
+  melliodoraTours: { name: "Holmgren Design: Melliodora tours (passive solar house with attached greenhouse, mudbrick walls and floor, wood stove, cool cupboard)", url: "https://holmgren.com.au/melliodora/permaculture-tours/" },
+  melliodoraMilkwood: { name: "Milkwood: A visit to Melliodora (solarium on the sun side, high windows)", url: "https://www.milkwood.net/2013/03/30/a-visit-to-melliodora-with-david-holmgren/" },
+  melliodoraHolmgren: { name: "David Holmgren: Fire, water, trees and houses (mudbrick perimeter and internal walls, mud floor, greenhouse, hardwood trusses)", url: "https://holmgren.com.au/writing/part-three-fire-water-trees-houses/" },
+  melliodoraApprentice: { name: "Permaculture Apprentice: The Melliodora model (greenhouse and full glazing along the north side)", url: "https://permacultureapprentice.com/the-melliodora-model/" },
+  melliodoraEbook: { name: "Holmgren: Melliodora eBook sample (house chapter: office, workshop, kitchen, greenhouse)", url: "https://permacultureprinciples.com/wp-content/uploads/2013/01/eBook-Demo-v1.1.pdf" },
+  sharpTour: { name: "Cransbury: 100% ambient heated and cooled home in Colorado, with M. Keith Sharp (house tour video)", url: "https://makiuto.github.io/p/100-ambient-heated-cooled-home-in-colorado-passive-solar-passive-house-with.html" },
+  sharpSolarTour: { name: "National Solar Tour: Pagosa Springs Ambient House (direct gain and Trombe wall, night ventilation)", url: "https://www.nationalsolartour.org/?p=28496" },
+  sharpSolarCompass: { name: "Solar Compass (2024): ambient energy in buildings (Sharp's house, fireplace 33 hours over two winters)", url: "https://eta-publications.lbl.gov/sites/default/files/2026-09/1-s2.0-s2772940024000109-main.pdf" },
+  sharpForum: { name: "ASES forum: Pagosa Springs Ambient House performance for 2024 (fireplace 19 hours)", url: "https://community.ases.org/discussion/pagosa-springs-ambient-house-performance-for-2024" },
   folkoDoma: { name: "Folko: Japanese minka, three-room dwellings (doma uses)", url: "https://www.folko.com.au/blog/2024/7/4/japanese-minka-xxxix-planning-17-three-room-dwellings-6" },
 };
 
@@ -105,6 +114,10 @@ function layout() {
         walls: kind === "heated" && opts.walls !== false,
         open: opts.open || "",
         sides: opts.sides || {},
+        // A greenhouse: walls of its own (glass where `sides` says), its own
+        // glass roof at this tilt, heated or not.
+        greenhouse: opts.greenhouse || null,
+        unheated: !!opts.unheated,
       };
       t.rooms.push(room);
       return room;
@@ -371,87 +384,122 @@ function shoin() {
 }
 
 /**
- * Our passive house: one storey, about 1,800 sq ft heated, three bedrooms
- * (ours, guest, office), 2.5 baths, for Jefferson County.
- *
- * - A plain 64 x 32 ft rectangle (about 1,800 sq ft of floor inside the walls), long side to the south, under one gable
- *   roof: the simplest shape for earthquakes (FEMA 232) and for the sun.
- * - Living rooms and bedrooms along the south; everything with water in one
- *   line along the north (primary bath and steam room, kitchen sink wall,
- *   laundry with the water heater, hall bath, powder room), so pipes stay short.
- * - Hempcrete on every outside wall (it insulates); the rammed earth goes
- *   inside, as the wall between living room and kitchen, where the winter sun
- *   reaches it and it stores the heat.
- * - A 7 ft porch across the south, sized so the Dec 21 noon sun clears it and
- *   reaches the whole window, while the Jun 21 noon sun is kept off the glass
- *   (checked in scripts/test-templates.mjs).
- * - A closed kitchen with room for a table, its own door and its own vent
- *   stack; a north cool cupboard with a flue; passive stack vents from every
- *   wet room; a sealed steam room; an open shower glazed to a walled garden.
- * - Rain tanks to the north, shown at real size.
+ * Melliodora, after David Holmgren and Su Dennett's house at Hepburn,
+ * Victoria (built from 1985). What the sources say: a passive solar house of
+ * load-bearing mudbrick perimeter walls, an internal mudbrick wall and mud
+ * floor that store the winter sun, full glazing and an attached greenhouse on
+ * the sun side, high windows that let low winter sun in and keep high summer
+ * sun out, a wood stove for cooking, hot water and heat, a cool cupboard and
+ * bulk food store, a simple compost toilet, a design office and a workshop,
+ * hardwood roof trusses, and bushfire-resistant design. No floor plan was
+ * found, so every size and the room order are assumed.
+ * Melliodora is in the southern hemisphere, where the sun is to the north;
+ * here it is mirrored so the greenhouse and glass face south.
  */
-function ourPassive() {
+function melliodora() {
   const L = layout();
-  const b = L.building("house", { name: "Our passive house", style: "gable", ridge: "east-west", curve: 0, ext: "hempcrete-exterior", int: EXT.part });
-  const up = 0.5;
-  const wet = { finish: "concrete" };
-  // South: rooms that want the sun.
-  const primary = L.room("Primary bedroom", 0, 0, 16, 16, { building: b, level: up });
-  const living = L.room("Living room (rammed-earth heat wall behind)", 16, 0, 37, 16, { building: b, level: up, finish: "concrete", sides: { n: "rammed-earth-interior" } });
-  const guest = L.room("Guest bedroom", 37, 0, 50, 16, { building: b, level: up });
-  const office = L.room("Office (bedroom 3)", 50, 0, 64, 16, { building: b, level: up });
-  // North: the primary suite's dressing, bath, steam room.
-  const closet = L.room("Walk-in closet", 0, 16, 6, 23, { building: b, level: up });
-  const dressing = L.room("Dressing", 6, 16, 16, 23, { building: b, level: up });
-  const bath = L.room("Primary bath (open shower, glass to garden)", 0, 23, 11, 32, { building: b, level: up, ...wet });
-  const steamRoom = L.room("Steam room (sealed)", 11, 23, 16, 32, { building: b, level: up, ...wet });
-  // Kitchen, closed, with a table; then the wet line east.
-  const kitchen = L.room("Kitchen with table (closed, own vent)", 16, 16, 33, 32, { building: b, level: up, finish: "concrete" });
-  const cool = L.room("Cool cupboard (vented, flue to roof)", 33, 20, 37, 32, { building: b, level: up, ...wet });
-  const laundry = L.room("Laundry, mudroom, water heater", 37, 20, 43, 32, { building: b, level: up, ...wet });
-  const hallBath = L.room("Hall bath", 43, 20, 51, 32, { building: b, level: up, ...wet });
-  const coats = L.room("Coats", 51, 20, 55, 25, { building: b, level: up });
-  const powder = L.room("Powder room", 51, 25, 55, 32, { building: b, level: up, ...wet });
-  const entry = L.room("Entry (airlock)", 55, 20, 64, 32, { building: b, level: up, ...wet });
-  const hall = L.room("Hall", 33, 16, 64, 20, { building: b, level: up });
-  // Outside.
-  L.room("Porch (rain cover, sized for the sun)", 0, -7, 64, 0, { kind: "covered", building: b, level: 0.3, finish: "stone" });
-  L.posts(0, -7, 64, -7, 10.67, 0.67, b);
-  L.room("Shower garden (walled)", -10, 19, 0, 32, { kind: "site", finish: "stone" });
-  L.wall(-10, 19, -10, 32, EXT.timber);
-  L.wall(-10, 32, 0, 32, EXT.timber);
-  L.wall(-10, 19, 0, 19, EXT.timber);
-  L.room("Rain tanks (2 x 2,500 gal, about 8 ft across, 7.6 ft tall)", 37, 35, 55, 44, { kind: "site", finish: "concrete" });
-  // South glass: windows sill 2 ft, head 7 ft, with solid wall kept at the corners.
-  L.window(primary, "s", 7, 0.55, 5, 2);
-  L.window(living, "s", 5, 0.15, 5, 2);
-  L.door(living, "s", 8, "sliding");
-  L.window(living, "s", 5, 0.85, 5, 2);
-  L.window(guest, "s", 6, 0.5, 5, 2);
-  L.window(office, "s", 6, 0.4, 5, 2);
-  // Doors inside.
-  L.door(primary, "e", 3, "swing", 0.75);
-  L.door(primary, "n", 3, "swing", 0.7);
-  L.door(closet, "e", 2.5);
-  L.door(bath, "s", 2.5, "swing", 0.8);
-  L.door(steamRoom, "w", 2.5);
-  L.door(living, "n", 4, "sliding", 0.5);
-  L.door(living, "n", 3, "cased", 0.9);
-  L.door(kitchen, "e", 3, "swing", 0.13);
-  L.door(cool, "w", 2.5, "swing", 0.75);
-  L.door(laundry, "s", 3);
-  L.door(hallBath, "s", 2.5);
-  L.door(coats, "s", 2.5);
-  L.door(powder, "e", 2.5);
-  L.door(entry, "s", 3, "cased", 0.3);
-  L.door(guest, "n", 3);
-  L.door(office, "n", 3);
-  // Outside doors and the little north/east/west glass.
-  L.door(bath, "w", 6, "sliding");
-  L.door(laundry, "n", 3);
-  L.door(entry, "e", 3, "swing", 0.5);
-  L.window(kitchen, "n", 4, 0.3, 3, 4.5);
-  L.window(hallBath, "n", 3, 0.5, 2, 5);
+  const b = L.building("house", { name: "Melliodora (after Holmgren)", style: "gable", ridge: "east-west", curve: 0, ext: "mudbrick-exterior", int: "clay-plaster-partition" });
+  const sun = { s: "mudbrick-exterior" };
+  const glass = "greenhouse-glass";
+  // Sun side, facing the greenhouse.
+  const kitchen = L.room("Kitchen (wood stove: cooking, hot water, heat)", 0, 0, 14, 14, { building: b, finish: "earth", sides: sun });
+  const living = L.room("Living (mud floor, mudbrick heat wall behind)", 14, 0, 32, 14, { building: b, finish: "earth", sides: { ...sun, n: "mudbrick-interior" } });
+  const bedroom = L.room("Bedroom (louvres almost floor to ceiling)", 32, 0, 44, 14, { building: b, sides: sun });
+  const office = L.room("Office (design studio)", 44, 0, 52, 14, { building: b, sides: sun });
+  // Shade side: food store and cool cupboard, bath, hall, laundry, workshop.
+  const pantry = L.room("Bulk food store and cool cupboard", 0, 14, 8, 24, { building: b, finish: "earth" });
+  const bath = L.room("Bathroom (compost toilet)", 8, 14, 16, 24, { building: b, finish: "tile" });
+  const hall = L.room("Entry and hall", 16, 14, 36, 24, { building: b, finish: "earth" });
+  const laundry = L.room("Laundry", 36, 14, 42, 24, { building: b, finish: "tile" });
+  const workshop = L.room("Workshop", 42, 14, 52, 24, { building: b, finish: "earth" });
+  // The attached greenhouse along the whole sun side, unheated.
+  const greenhouse = L.room("Greenhouse (attached, sun side)", 0, -9, 52, 0, { building: b, finish: "earth", greenhouse: "low", unheated: true, sides: { s: glass, e: glass, w: glass } });
+  // Full glazing on the sun side, into the greenhouse.
+  L.window(kitchen, "s", 6, 0.55, 5, 2.5);
+  L.door(kitchen, "s", 3, "swing", 0.15);
+  L.window(living, "s", 5, 0.2, 6, 1.5);
+  L.door(living, "s", 6, "sliding", 0.55);
+  L.window(living, "s", 4, 0.85, 6, 1.5);
+  L.window(bedroom, "s", 8, 0.5, 6.5, 0.5);
+  L.window(office, "s", 5, 0.5, 5, 2.5);
+  L.door(greenhouse, "s", 3, "swing", 0.5);
+  // Inside.
+  L.door(kitchen, "e", 4, "cased", 0.5);
+  L.door(kitchen, "n", 2.5, "swing", 0.5);
+  L.door(living, "n", 3, "swing", 0.6);
+  L.door(bath, "e", 2.5, "swing", 0.5);
+  L.door(bedroom, "n", 2.5, "swing", 0.2);
+  L.door(laundry, "w", 2.5, "swing", 0.5);
+  L.door(office, "n", 2.5, "swing", 0.5);
+  L.door(workshop, "w", 2.5, "swing", 0.5);
+  // Outside, on the shade side, with small windows only.
+  L.door(hall, "n", 3, "swing", 0.5);
+  L.door(workshop, "n", 6, "sliding", 0.5);
+  L.window(pantry, "n", 1.5, 0.5, 1.5, 4);
+  L.window(bath, "n", 2, 0.5, 2, 4.5);
+  return L.t;
+}
+
+/**
+ * Keith Sharp's ambient house at Pagosa Springs, Colorado (2021, cold climate
+ * zone 6), heated and cooled almost only by ambient energy. What the sources
+ * say: 20 in walls (2x4 wall plus a 16 in Larsen truss of cellulose, about
+ * R-73), about 3 ft of cellulose in the ceiling (about R-120 to 130),
+ * triple-pane windows about R-9, unshaded south glass about 6% of the floor
+ * (4% without the frames), tile over 4 in of concrete on the main floor, an
+ * overhang over the entry walkway that shades the entry side lights, powder
+ * room and laundry windows, a bedroom, bath and closet suite insulated from
+ * the rest and closed by one door, the bedroom window as the night air
+ * inlet with three loft windows over the entry as outlets, east glass for
+ * the view, the smallest sealed wood stove with outdoor air, an ERV with a
+ * buried 300 ft ground loop, and a basement with a Trombe wall (8 in
+ * concrete, 16 in air gap, double glass, selective surface). No floor plan
+ * was found: the floor area, room sizes and order are assumed, and the
+ * basement and loft can't be drawn (one floor).
+ */
+function sharpAmbient() {
+  const L = layout();
+  const b = L.building("house", { name: "Pagosa Springs ambient house (after Sharp)", style: "gable", ridge: "east-west", curve: 0, ext: "larsen-truss-exterior", int: EXT.part });
+  // The suite's inside walls are insulated.
+  const insulated = "insulated-partition";
+  const bedroom = L.room("Primary bedroom (insulated suite; night air inlet)", 0, 0, 16, 16, { building: b, finish: "tile", sides: { e: insulated, n: insulated } });
+  const closet = L.room("Primary closet (insulated suite)", 0, 16, 6, 32, { building: b, sides: { e: insulated } });
+  const bath = L.room("Primary bath (insulated suite)", 6, 16, 16, 32, { building: b, finish: "tile", sides: { e: insulated } });
+  const hall = L.room("Hall (night air path to the loft windows)", 16, 0, 22, 32, { building: b, finish: "tile" });
+  const living = L.room("Living and dining (two direct-gain windows)", 22, 0, 44, 18, { building: b, finish: "tile" });
+  const kitchen = L.room("Kitchen", 22, 18, 44, 32, { building: b, finish: "tile" });
+  const entry = L.room("Entry (side lights, loft vents above)", 44, 0, 49, 10, { building: b, finish: "tile" });
+  const powder = L.room("Powder room", 49, 0, 52.5, 10, { building: b, finish: "tile" });
+  const laundry = L.room("Laundry", 52.5, 0, 56, 10, { building: b, finish: "tile" });
+  const stairs = L.room("Stairs to basement (Trombe wall, mechanical room)", 44, 10, 56, 18, { building: b, finish: "tile" });
+  const den = L.room("Den (east view windows)", 44, 18, 56, 32, { building: b, finish: "tile" });
+  L.room("Walkway roof (shades entry, powder room, laundry)", 44, -6, 56, 0, { kind: "covered", building: b, finish: "stone" });
+  L.posts(44, -6, 56, -6, 6, 0.5, b);
+  // South glass: about 6% of the floor, gross, unshaded (two big windows and the bedroom).
+  L.window(living, "s", 7, 0.28, 5.5, 2);
+  L.window(living, "s", 7, 0.74, 5.5, 2);
+  L.window(bedroom, "s", 3.5, 0.5, 4, 3);
+  L.door(entry, "s", 3, "swing", 0.5);
+  L.window(powder, "s", 1.5, 0.5, 2, 4.5);
+  L.window(laundry, "s", 2, 0.5, 3, 3.5);
+  // East and north: views, high-SHGC east glass, low-SHGC north glass.
+  L.window(den, "e", 6, 0.5, 5, 2);
+  L.window(stairs, "e", 3, 0.5, 4, 3);
+  L.window(den, "n", 4, 0.5, 4, 3);
+  L.window(kitchen, "n", 5, 0.4, 3.5, 3.5);
+  L.window(bath, "n", 2.5, 0.5, 2, 4.5);
+  // Inside: one door into the suite.
+  L.door(bedroom, "e", 3, "swing", 0.5);
+  L.door(closet, "s", 2.5, "swing", 0.5);
+  L.door(bath, "s", 2.5, "swing", 0.5);
+  L.door(living, "w", 4, "cased", 0.5);
+  L.door(living, "n", 6, "cased", 0.5);
+  L.door(living, "e", 3, "cased", 0.7);
+  L.door(entry, "n", 3, "cased", 0.5);
+  L.door(powder, "n", 2.5, "swing", 0.5);
+  L.door(laundry, "n", 2.5, "swing", 0.5);
+  L.door(den, "s", 3, "swing", 0.5);
+  L.door(kitchen, "w", 3, "cased", 0.5);
   return L.t;
 }
 
@@ -892,9 +940,14 @@ export const TEMPLATES = [
     sources: ["hanokShapes", "hanok", "kan"],
   },
   {
-    id: "ours-passive", group: "Ours", name: "Our passive house (1,800 sq ft, 3 bed, 2.5 bath)", make: ourPassive,
-    about: "One storey, 64 x 32 ft (about 1,800 sq ft of floor inside the walls), long side south, one gable roof: a plain rectangle is the simplest shape for earthquakes. Bedrooms and living along the south; every room with water in one line along the north so the pipes stay short (primary bath with an open shower glazed to a walled garden and a separate sealed steam room, kitchen sink wall, laundry with the water heater, hall bath, powder room). Hempcrete on all outside walls for warmth; rammed earth moved inside as the heat-storing wall behind the living room, where the winter sun lands. A 7 ft south porch keeps rain off and is sized so the December noon sun still reaches the whole window and the June noon sun stays off the glass. Closed kitchen with room for a table; a north cool cupboard with a flue to the roof; passive stack vents from the kitchen, baths, laundry, and steam room; airlock entry. Two 2,500 gal rain tanks to the north at real size. A starting point to change, not an engineered design.",
-    sources: ["corePlumbing", "fema232", "rammedR", "hempR", "psv", "nkba", "steam", "rainWa", "tank"],
+    id: "melliodora", group: "Passive solar", name: "Melliodora (after Holmgren, mudbrick and greenhouse)", make: melliodora,
+    about: "After David Holmgren and Su Dennett's house at Hepburn, Victoria (built from 1985): load-bearing mudbrick outside walls, an inside mudbrick heat wall and mud floors where the winter sun lands, full glazing onto an attached greenhouse along the whole sun side, a wood stove kitchen, a bulk food store with the cool cupboard, a compost-toilet bathroom, a design office and a workshop. Melliodora is in the southern hemisphere, so here it is mirrored: the greenhouse and glass face south. The sources describe its features but no floor plan was found, so all sizes and the room order are assumed (52 x 24 ft plus a 9 ft greenhouse, its glass roof set to the Low angle so it leans against the house; change it on its card). Its high windows (clerestory) can be added with the Roof tool's Clerestory shape. The book with the real plans is Melliodora: A Case Study in Cool Climate Permaculture 1985–2005.",
+    sources: ["melliodoraTours", "melliodoraMilkwood", "melliodoraHolmgren", "melliodoraApprentice", "melliodoraEbook"],
+  },
+  {
+    id: "sharp-ambient", group: "Passive solar", name: "Pagosa Springs ambient house (after Keith Sharp)", make: sharpAmbient,
+    about: "After Keith Sharp's 2021 house in Pagosa Springs, Colorado (cold zone 6), heated and cooled almost only by the sun and night air: 20 in Larsen-truss walls (about R-73), about R-120 ceilings, triple-pane windows about R-9, unshaded south glass only about 6% of the floor because the losses are so low, tile over 4 in concrete, a walkway roof that shades the entry, powder room and laundry, a bedroom suite insulated from the rest behind one door, the bedroom window as the night air inlet and three loft windows over the entry as the outlets, east glass for the view, and the smallest sealed wood stove. Its fireplace ran about 20 hours a winter (24 in 2022, 19 in 2024). No floor plan was found: the 56 x 32 ft main floor and the room sizes are assumed, and the basement (Trombe wall, ERV with a 300 ft ground loop) and the loft can't be drawn here. The wall is fiberglass and cellulose, not a natural-materials wall.",
+    sources: ["sharpTour", "sharpSolarTour", "sharpSolarCompass", "sharpForum"],
   },
 ];
 
@@ -1051,6 +1104,8 @@ export function templateGeometry(template) {
     building: room.building,
     level: room.level,
     finish: room.finish,
+    greenhouse: room.greenhouse,
+    unheated: room.unheated,
     polygon: innerPolygon(room.rect, segments),
   }));
   const warnings = [];
@@ -1222,6 +1277,11 @@ export function placeTemplate(house, template, at, turns = 0, makeId = nextId) {
       conditioned: room.kind === "heated",
     };
     if (room.kind !== "heated") made.areaKind = room.kind;
+    if (room.greenhouse) made.greenhouse = { tilt: room.greenhouse };
+    if (room.unheated) {
+      made.areaKind = "covered";
+      made.conditioned = false;
+    }
     if (room.building) made.building = buildingIds[room.building];
     if (room.level > 0) made.floorLevel = room.level;
     next.rooms.push(made);
