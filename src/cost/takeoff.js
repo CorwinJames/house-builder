@@ -150,6 +150,8 @@ export function takeoff(house, options = {}) {
   let earth = 0;
   let brick = 0;
   let screens = 0;
+  let mudbrick = 0;
+  let larsen = 0;
   let clay = 0;
 
   for (const wall of walls) {
@@ -165,6 +167,8 @@ export function takeoff(house, options = {}) {
     brick += layerVolume(wall, wallOpenings, "brick");
     clay += 2 * layerVolume(wall, wallOpenings, "clay plaster");
     if (layerThickness(wall, "paper screen")) screens += wallLength(wall) * (wall.height || 0);
+    mudbrick += layerVolume(wall, wallOpenings, "mudbrick");
+    if (layerThickness(wall, "Larsen truss with cellulose")) larsen += wallLength(wall) * (wall.height || 0);
     const frame = framingFeet(wall, wallOpenings);
     if (frame.feet > 0 && frame.member) {
       framing[frame.member] = (framing[frame.member] || 0) + frame.feet;
@@ -242,6 +246,8 @@ export function takeoff(house, options = {}) {
   add({ id: "earth-infill", category: "timber", quantity: round(earth), unit: "cubic foot", kind: "material", basis: "Earth infill between timber posts: wall volume of the infill layer after openings. No waste factor." });
   add({ id: "brick-wall", category: "masonry", quantity: round(brick), unit: "cubic foot", kind: "material", basis: "Brick wall volume after openings. No waste factor." });
   add({ id: "paper-screen", category: "finishes", quantity: round(screens), unit: "square foot", kind: "material", basis: "Sliding paper screen walls, length times height." });
+  add({ id: "mudbrick", category: "walls", quantity: round(mudbrick), unit: "cubic foot", kind: "material", basis: "Mudbrick (adobe) walls, cubic feet after openings." });
+  add({ id: "larsen-truss-wall", category: "walls", quantity: round(larsen), unit: "square foot", kind: "material", basis: "Larsen-truss superinsulated walls (2x4 wall, 16 in truss, cellulose), length times height." });
 
   // Greenhouse glass: glass walls (heated or not), less doors and windows, plus each greenhouse's glass roof.
   let glazing = 0;

@@ -280,6 +280,103 @@
       "note": "placeholder: needs engineer/code verification. Wood-framed sliding panels with paper (shoji, fusuma) that open rooms into each other. Not a fire separation and not structural. About 2 inches. No code citation."
     },
     {
+      "id": "insulated-partition",
+      "name": "Insulated partition (2x4, batts)",
+      "short": "Insulated partition",
+      "renderAssembly": "framed",
+      "role": "interior",
+      "thickness": 0.5,
+      "swatch": "#E3C9A0",
+      "layers": [
+        {
+          "name": "gypsum",
+          "thickness": 0.042
+        },
+        {
+          "name": "insulated stud cavity",
+          "thickness": 0.416
+        },
+        {
+          "name": "gypsum",
+          "thickness": 0.042
+        }
+      ],
+      "framing": {
+        "stud": "2x4",
+        "studThickness": 0.125,
+        "studDepth": 0.292,
+        "spacing": 1.333,
+        "spacingNote": "16 inches on center",
+        "embedded": false
+      },
+      "source": {
+        "name": "Cransbury house tour with M. Keith Sharp: the bedroom, bath and closet are insulated from the rest of the main floor, one door into them",
+        "url": "https://makiuto.github.io/p/100-ambient-heated-cooled-home-in-colorado-passive-solar-passive-house-with.html"
+      },
+      "note": "placeholder: needs engineer/code verification. An inside wall with insulation in the stud cavity, to keep a cooler bedroom suite apart from the sun-warmed rooms, as in Keith Sharp's house. The insulation type was not stated; batts are assumed. No code citation."
+    },
+    {
+      "id": "mudbrick-exterior",
+      "name": "Mudbrick (adobe), load-bearing",
+      "short": "Mudbrick",
+      "renderAssembly": "rammed-earth",
+      "role": "exterior",
+      "thickness": 1,
+      "swatch": "#B98A5E",
+      "layers": [
+        {
+          "name": "mudbrick",
+          "thickness": 1
+        }
+      ],
+      "framing": null,
+      "source": null,
+      "note": "placeholder: needs engineer/code verification. Load-bearing sun-dried mudbrick, as at Melliodora (Holmgren: perimeter mudbrick walls, bricks from Bendigo, sealed with linseed oil). About 12 inches here; the real brick width was not found. Heavy and slow to warm: it stores heat but insulates little. No code citation."
+    },
+    {
+      "id": "mudbrick-interior",
+      "name": "Mudbrick heat wall (inside)",
+      "short": "Mudbrick inside",
+      "renderAssembly": "rammed-earth",
+      "role": "interior",
+      "thickness": 1,
+      "swatch": "#B98A5E",
+      "layers": [
+        {
+          "name": "mudbrick",
+          "thickness": 1
+        }
+      ],
+      "framing": null,
+      "source": null,
+      "note": "placeholder: needs engineer/code verification. An inside mudbrick wall placed where the winter sun reaches it, to store heat (Holmgren describes an internal mudbrick wall and mud floor at Melliodora). About 12 inches here. No code citation."
+    },
+    {
+      "id": "larsen-truss-exterior",
+      "name": "Larsen truss, 20 in (about R-73)",
+      "short": "Larsen truss",
+      "renderAssembly": "hempcrete",
+      "role": "exterior",
+      "thickness": 1.67,
+      "swatch": "#D8C9A3",
+      "layers": [
+        {
+          "name": "2x4 wall with fiberglass batts",
+          "thickness": 0.33
+        },
+        {
+          "name": "Larsen truss with cellulose",
+          "thickness": 1.34
+        }
+      ],
+      "framing": null,
+      "source": {
+        "name": "Christina (Cransbury) house tour with M. Keith Sharp, Pagosa Springs, CO (video, 2025): 2x4 structural wall sealed on the outside, a 16 in Larsen truss of dense cellulose outside it, about 20 in and R-73",
+        "url": "https://makiuto.github.io/p/100-ambient-heated-cooled-home-in-colorado-passive-solar-passive-house-with.html"
+      },
+      "note": "placeholder: needs engineer/code verification. Keith Sharp's wall as he describes it on the tour: a 2x4 structural wall with fiberglass batts, air-sealed on its outside face, and a 16 inch Larsen truss filled with high-density cellulose outside that, about 20 inches and about R-73 in all. Fiberglass is not a natural material; cellulose is recycled paper. No code citation."
+    },
+    {
       "id": "greenhouse-glass",
       "name": "Greenhouse glass, timber frame",
       "short": "Glass",
