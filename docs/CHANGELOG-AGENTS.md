@@ -3,7 +3,7 @@
 One line per change, newest first:
 `YYYY-MM-DD | Claude or Grok Bot | PR link or commit | what changed, in plain words | anything left open`
 
-2026-12-05 | Claude | PR_LINK | Paste no longer lands on other rooms: ⌘V of rooms and walls goes at the pointer when that ground is clear, else the clear spot nearest the pointer (clearLanding in transform.js; the original counts as in the way), with a toast saying so. Before, a pasted copy on top of a neighbour fused with its walls and dragging it moved 1–3 of the house's walls (reproduced in a browser at three pointer spots, gone after the fix). Duplicate already did this (freeOffset). | Sophie's earlier sauna report ("same as the duplicate thing") may have been this paste bug; not confirmed.
+2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/67 | Paste no longer lands on other rooms: ⌘V of rooms and walls goes at the pointer when that ground is clear, else the clear spot nearest the pointer (clearLanding in transform.js; the original counts as in the way), with a toast saying so. Before, a pasted copy on top of a neighbour fused with its walls and dragging it moved 1–3 of the house's walls (reproduced in a browser at three pointer spots, gone after the fix). Duplicate already did this (freeOffset). | Sophie's earlier sauna report ("same as the duplicate thing") may have been this paste bug; not confirmed.
 
 2026-12-05 | Claude | https://github.com/CorwinJames/house-builder/pull/66 | Furnish → Bath: Bathtub, alcove 60 × 30 × 16 in. (Wayfair's average alcove size), long side to the wall, plan and 3D symbol; against a wall it is the plumbing tub point (drain, hot and cold) like the shower. | Only the standard alcove size; freestanding or soaking tubs not added.
 
