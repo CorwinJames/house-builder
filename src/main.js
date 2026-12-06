@@ -79,6 +79,7 @@ app.innerHTML = `
         </div>
       </div>
       <p class="sample-chip" hidden title="Sample layout · not a final design">Sample · not final</p>
+      <p id="area-chip" class="area-chip"></p>
       <button type="button" id="cost-chip" class="cost-chip" title="Materials and labor">
         <span id="cost-figure">—</span>
         <span id="cost-note"></span>
@@ -426,10 +427,12 @@ function syncControls() {
     button.setAttribute("aria-pressed", String(!!state.layers[button.dataset.layer]));
   }
   document.querySelector("#stage").dataset.view = view;
-  const meta = document.querySelector("#status-meta");
-  if (meta) {
-    meta.textContent = statusText();
-    meta.title = meta.textContent;
+  const areaChip = document.querySelector("#area-chip");
+  if (areaChip && editor) {
+    const areas = areaReport(editor.house());
+    const heated = state.phase === "phase1" ? areas.phase1Heated : areas.heated;
+    areaChip.innerHTML = `<strong>${formatArea(heated)}</strong> sq ft heated${areas.covered >= 1 ? ` · ${formatArea(areas.covered)} covered` : ""}`;
+    areaChip.title = statusText();
   }
   const sampleChip = document.querySelector(".sample-chip");
   if (sampleChip && editor) sampleChip.hidden = !editor.house()?.sample;
