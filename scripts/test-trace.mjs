@@ -109,7 +109,18 @@ assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 
 house.furniture = house.furniture.filter((f) => f.id !== "furn-1");
 syncFurnishings(house);
 assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 1, "deleting the toilet deletes its point");
-assert.equal(FURNISHINGS.length, 32);
+assert.equal(FURNISHINGS.length, 33);
+// A bathtub against a wall is its plumbing tub point, with its long side to the wall.
+{
+  const tub = makeFurnishing(house, "bathtub", { x: 100 - 13, y: 100 + 5 }, 0, "furn-tub");
+  assert.equal(tub.width, 5);
+  assert.equal(tub.depth, 2.5);
+  assert.ok(Math.abs(tub.x - tub.depth / 2 - westFace) < 0.1, `tub's long side at the west wall face (${tub.x})`);
+  house.furniture.push(tub);
+  syncFurnishings(house);
+  const point = house.plumbing.fixtures.find((f) => f.furnitureId === "furn-tub");
+  assert.ok(point && point.kind === "tub" && point.wallId, "the bathtub is its plumbing tub point");
+}
 const free = furnishPose(house, "stove", { x: 500, y: 500 }, 90);
 assert.equal(free.rotation, 90, "away from walls it keeps its turn");
 
