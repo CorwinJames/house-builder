@@ -87,6 +87,12 @@ export function furnishingModel(item) {
       block(W * 0.4, 0.02, D * 0.6, -W * 0.22, H, 0.05, 0xa9b4ba);
       block(W * 0.4, 0.02, D * 0.6, W * 0.22, H, 0.05, 0xa9b4ba);
       break;
+    case "bathtub":
+      // The tub, the water-blue basin sunk into its top, and the tap on the end wall side.
+      block(W, H - 0.02, D, 0, 0, 0, white);
+      block(W - 0.5, 0.02, D - 0.4, 0.1, H - 0.02, 0.05, 0xbfe0ec);
+      disc(0.08, 0.2, -W / 2 + 0.25, H, back + 0.35, steel);
+      break;
     case "shower":
       block(W, 0.25, D, 0, 0, 0, white);
       block(W, H - 0.25, 0.04, 0, 0.25, D / 2, 0xbfe0ec, 0.3);

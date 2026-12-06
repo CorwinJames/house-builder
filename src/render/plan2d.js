@@ -1052,7 +1052,7 @@ export function createPlanView(canvas, initialHouse) {
     ctx.lineWidth = 1.2 / k;
     ctx.lineJoin = "round";
     if (ghost) ctx.globalAlpha = 0.6;
-    const fills = { toilet: "#FBFBF8", "bath-sink": "#F4EEE4", "kitchen-sink": "#F3E2B8", shower: "#DDEFF5", stove: "#E6E8EA", dishwasher: "#E6E8EA", fridge: "#EEF1F3", washer: "#F2F4F6", dryer: "#F2F4F6", wardrobe: "#C9A27C" };
+    const fills = { bathtub: "#FBFBF8", toilet: "#FBFBF8", "bath-sink": "#F4EEE4", "kitchen-sink": "#F3E2B8", shower: "#DDEFF5", stove: "#E6E8EA", dishwasher: "#E6E8EA", fridge: "#EEF1F3", washer: "#F2F4F6", dryer: "#F2F4F6", wardrobe: "#C9A27C" };
     const ink = "#3F342C";
     const box = (x0, y0, x1, y1, fill) => {
       ctx.beginPath();
@@ -1098,6 +1098,11 @@ export function createPlanView(canvas, initialHouse) {
       box(x0, y0, x1, y1, fills["kitchen-sink"]);
       box(x0 + 0.25, y0 + 0.3, -0.06, y1 - 0.3, "#DCE7EC");
       box(0.06, y0 + 0.3, x1 - 0.25, y1 - 0.3, "#DCE7EC");
+    } else if (kind === "bathtub") {
+      // Rim, the basin, and the drain at the tap end.
+      box(x0, y0, x1, y1, fills.bathtub);
+      oval(0.15, 0.04, W * 0.4, D * 0.33, "#DCE7EC");
+      oval(-W * 0.36, 0.04, 0.09, 0.09, "#9AA7AE");
     } else if (kind === "shower") {
       box(x0, y0, x1, y1, fills.shower);
       line(x0, y0, x1, y1);
