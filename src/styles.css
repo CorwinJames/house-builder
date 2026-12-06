@@ -1414,8 +1414,9 @@ button:focus-visible {
   .app-menu > .mode-switch { order: 2; }
   .app-menu > .controls { order: 3; }
   /* The chips sit right, next to File. */
-  .sample-chip:not([hidden]), .sample-chip[hidden] + .cost-chip { margin-left: auto; }
+  .sample-chip:not([hidden]), .sample-chip[hidden] + .area-chip { margin-left: auto; }
   .sample-chip { order: 5; }
+  .area-chip { order: 6; }
   .cost-chip { order: 6; }
   .warn-chip { order: 7; }
   .app-menu > .controls-end { order: 8; }
@@ -1849,3 +1850,21 @@ button.status-chip[aria-expanded="true"]::after { content: " ▴"; }
 .card-issues { display: grid; gap: 6px; margin: 4px 0 8px; }
 .card-issues .issue-row { padding: 6px 8px; border-radius: 8px; background: rgba(196, 101, 74, 0.08); }
 .flash-field { outline: 2px solid var(--clay); outline-offset: 2px; }
+
+/* Total square feet, next to the cost: heated (Phase 1 only when that toggle is on), and covered. */
+.area-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 999px;
+  min-height: 26px;
+  padding: 1px 9px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.area-chip strong { font-weight: 750; color: var(--ink, inherit); }
