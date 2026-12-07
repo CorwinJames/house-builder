@@ -23,6 +23,7 @@
  * the minka floor, which sources give as about 50 cm (20 in) over the doma.
  */
 import { assemblyById, headerForSpan } from "./catalog.js";
+import { BARNDO_LIST_URL, BARNDO_PLANS, barndoUrl } from "./barndoPlans.js";
 import { applyAssembly } from "./walls.js";
 import { nextId } from "./ids.js";
 import { clipTogether, endsAt, withJoins } from "./clips.js";
@@ -86,6 +87,11 @@ export const TEMPLATE_SOURCES = {
   sharpForum: { name: "ASES forum: Pagosa Springs Ambient House performance for 2024 (fireplace 19 hours)", url: "https://community.ases.org/discussion/pagosa-springs-ambient-house-performance-for-2024" },
   folkoDoma: { name: "Folko: Japanese minka, three-room dwellings (doma uses)", url: "https://www.folko.com.au/blog/2024/7/4/japanese-minka-xxxix-planning-17-three-room-dwellings-6" },
 };
+
+TEMPLATE_SOURCES.barndoList = { name: "Barndominium Life: Best H-shaped barndominium house plans (the ranked list)", url: BARNDO_LIST_URL };
+for (const plan of BARNDO_PLANS) {
+  TEMPLATE_SOURCES[`barndo-${plan.id.toLowerCase()}`] = { name: `Barndominium Life: ${plan.id} plan page and floor plan`, url: barndoUrl(plan.id) };
+}
 
 const JIAN = 11;
 const KEN = 6;
@@ -380,6 +386,32 @@ function shoin() {
   L.door(tsugi, "s", 9, "sliding");
   L.door(tsugi, "e", 9, "sliding");
   L.door(genkan, "e", 4, "sliding");
+  return L.t;
+}
+
+/**
+ * A plan from src/build/barndoPlans.js (drawing coordinates, top = north) as
+ * a template: one gable building per box, rooms, doors, windows, porch posts.
+ */
+function fromPlan(plan) {
+  const L = layout();
+  const flipY = (top) => plan.H - top;
+  const keys = plan.buildings.map(([key, x0, t0, x1, t1]) => {
+    const long = x1 - x0 >= t1 - t0 ? "east-west" : "north-south";
+    return { key: L.building(key, { name: `${plan.id} ${key}`, style: "gable", ridge: long, curve: 0, ext: "hempcrete-exterior", int: EXT.part }), x0, t0, x1, t1 };
+  });
+  const rooms = {};
+  for (const [key, name, x0, t0, x1, t1, opts = {}] of plan.rooms) {
+    const cx = (x0 + x1) / 2;
+    const ct = (t0 + t1) / 2;
+    const box = opts.kind ? null : keys.find((b) => cx >= b.x0 && cx <= b.x1 && ct >= b.t0 && ct <= b.t1);
+    rooms[key] = L.room(name, x0, flipY(t1), x1, flipY(t0), { ...opts, ...(box ? { building: box.key } : {}) });
+  }
+  // `at` on w/e sides runs top to bottom on the drawing; the layout runs south to north.
+  const along = (side, at) => (side === "w" || side === "e" ? 1 - at : at);
+  for (const [key, side, at, width, style = "swing"] of plan.doors) L.door(rooms[key], side, width, style, along(side, at));
+  for (const [key, side, at, width] of plan.windows) L.window(rooms[key], side, width, along(side, at), 4, 3);
+  for (const [x0, t0, x1, t1, spacing] of plan.posts || []) L.posts(x0, flipY(t0), x1, flipY(t1), spacing, 0.5);
   return L.t;
 }
 
@@ -949,6 +981,11 @@ export const TEMPLATES = [
     about: "After Keith Sharp's 2021 house in Pagosa Springs, Colorado (cold zone 6), heated and cooled almost only by the sun and night air: 20 in Larsen-truss walls (about R-73), about R-120 ceilings, triple-pane windows about R-9, unshaded south glass only about 6% of the floor because the losses are so low, tile over 4 in concrete, a walkway roof that shades the entry, powder room and laundry, a bedroom suite insulated from the rest behind one door, the bedroom window as the night air inlet and three loft windows over the entry as the outlets, east glass for the view, and the smallest sealed wood stove. Its fireplace ran about 20 hours a winter (24 in 2022, 19 in 2024). No floor plan was found: the 56 x 32 ft main floor and the room sizes are assumed, and the basement (Trombe wall, ERV with a 300 ft ground loop) and the loft can't be drawn here. The wall is fiberglass and cellulose, not a natural-materials wall.",
     sources: ["sharpTour", "sharpSolarTour", "sharpSolarCompass", "sharpForum"],
   },
+  ...BARNDO_PLANS.map((plan) => ({
+    id: `barndo-${plan.id.toLowerCase()}`, group: "Barndominium (H-shaped)", name: `${plan.id} ${plan.label} (#${plan.rank})`, make: () => fromPlan(plan),
+    about: `Barndominium Life's #${plan.rank} H-shaped barndominium plan, ${plan.id}, ${plan.size}. ${plan.facts} Rooms are measured from the published floor plan image and its printed room sizes (to about a foot). Simplified: a bedroom that reaches the hall past a closet or bath gets a short hall alcove; each wing and the middle get their own gable roof so the courtyard stays open; porches and walkways are drawn with posts and no roof; walls use this app's default outside wall (hempcrete), not the steel frame and metal siding a barndominium uses. Ceiling heights, window sizes and fixtures are not taken from the plan.`,
+    sources: [`barndoList`, `barndo-${plan.id.toLowerCase()}`],
+  })),
 ];
 
 export function templateById(id) {
