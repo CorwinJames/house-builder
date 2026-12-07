@@ -499,6 +499,20 @@
             "system": { "enum": ["plumbing", "electrical"] },
             "id": { "type": "string" }
           }
+        },
+        "curtain": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Curtains: the fabric, floor or sill length, and the window they hang on. top and bottom are feet above the floor, worked out from the window (rod 4 in. above it, floor length 1/2 in. off the floor, sill length 4 in. below the sill). typed: the width was typed, so it no longer follows the window.",
+          "properties": {
+            "fabric": { "enum": ["hemp", "cotton", "linen", "ramie"] },
+            "drop": { "enum": ["floor", "sill"] },
+            "openingId": { "type": ["string", "null"] },
+            "side": { "enum": [1, -1] },
+            "top": { "type": "number" },
+            "bottom": { "type": "number" },
+            "typed": { "type": "boolean" }
+          }
         }
       }
     },

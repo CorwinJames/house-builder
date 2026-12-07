@@ -25,7 +25,7 @@ import { skylightFootprint } from "../build/skylights.js";
 import { foldingPanels } from "../build/catalog.js";
 import { awningPieces } from "../build/awnings.js";
 import { platformRect, roofFootprints, roofLines } from "../build/roofShape.js";
-import { DINING_LENGTHS, diningChairs, isFurnishing } from "../build/furnish.js";
+import { DINING_LENGTHS, curtainFabric, diningChairs, isFurnishing } from "../build/furnish.js";
 import { imageCorners } from "../build/images.js";
 import { clerestoryBox, clerestoryGeometry } from "../build/clerestory.js";
 import { greenhouseTilt } from "../build/greenhouse.js";
@@ -1098,6 +1098,18 @@ export function createPlanView(canvas, initialHouse) {
       box(x0, y0, x1, y1, fills["kitchen-sink"]);
       box(x0 + 0.25, y0 + 0.3, -0.06, y1 - 0.3, "#DCE7EC");
       box(0.06, y0 + 0.3, x1 - 0.25, y1 - 0.3, "#DCE7EC");
+    } else if (kind === "curtain") {
+      // A wavy band of fabric along the window, in the fabric's colour.
+      ctx.fillStyle = curtainFabric(item.curtain?.fabric).color;
+      ctx.strokeStyle = "#7A6A55";
+      ctx.beginPath();
+      const waves = Math.max(4, Math.round(W / 0.5));
+      ctx.moveTo(x0, 0);
+      for (let i = 0; i <= waves * 2; i += 1) ctx.lineTo(x0 + (W * i) / (waves * 2), i % 2 ? D / 2 : -D / 2);
+      ctx.lineTo(x1, 0);
+      ctx.stroke();
+      ctx.fillRect(x0, -D / 4, W, D / 2);
+      ctx.strokeRect(x0, -D / 4, W, D / 2);
     } else if (kind === "bathtub") {
       // Rim, the basin, and the drain at the tap end.
       box(x0, y0, x1, y1, fills.bathtub);

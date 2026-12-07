@@ -39,7 +39,7 @@ import { addTracedPlan, imageCorners, imagePxPerFt, makeImage, pointOnImage, res
 import { planFromSegments, rasterSegments, sizedSvg, svgSegments } from "../build/trace.js";
 import { ALIGNMENTS, alignSelection, selectionUnits } from "../build/align.js";
 import { groupMembers, groupOf, isWholeGroup, makeGroup, pruneGroups, ungroup } from "../build/groups.js";
-import { DINING_SEATS, FURNISHINGS, FURNISH_SOURCES, diningSpec, furnishPose, furnishing, isFurnishing, makeFurnishing, syncFurnishings } from "../build/furnish.js";
+import { CURTAIN_DROPS, CURTAIN_FABRICS, DINING_SEATS, FURNISHINGS, FURNISH_SOURCES, curtainFabric, diningSpec, furnishPose, furnishing, isFurnishing, makeFurnishing, syncFurnishings } from "../build/furnish.js";
 import { BAYS, TEMPLATES, TEMPLATE_SOURCES, placeTemplate, templateById, templateClashes, templateGeometry, templateGhost } from "../build/templates.js";
 import { currentEaves, solarPanelHtml, sunSideKey } from "./solarPanel.js";
 import { SKYLIGHT_MODELS, makeSkylight, modelLabel, refreshSkylight, roomUnder, skylightBuild, skylightFootprint, skylightNotes } from "../build/skylights.js";
@@ -3391,6 +3391,11 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const spec = furnishing(furnishKind);
     if (!spec) return;
     const item = makeFurnishing(house, furnishKind, world, furnishTurn);
+    // Curtains hang on a window: none near, nothing placed.
+    if (spec.window && !item.curtain?.openingId) {
+      announce("Curtains hang on a window. Move the pointer next to a window (within 4 ft) on the side you want them, then click.", false);
+      return;
+    }
     const next = cloneHouse(house);
     next.furniture = [...(next.furniture || []), item];
     commit(next, house, `placing a ${spec.name.toLowerCase()}`);
@@ -3399,7 +3404,9 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const linked = placed?.link
       ? (placed.link.system === "plumbing" ? " Its plumbing point came with it." : " Its 240 V outlet came with it.")
       : spec.link ? " Put it against a wall to connect its plumbing or power." : "";
-    announce(`Placed a ${spec.name.toLowerCase()}.${linked} Drag it to move it; R turns it.`);
+    announce(spec.window
+      ? "Hung curtains on the window. Pick hemp, cotton, linen, or ramie and floor or sill length on its card."
+      : `Placed a ${spec.name.toLowerCase()}.${linked} Drag it to move it; R turns it.`);
     if (!keep) {
       furnishKind = null;
       furnishAt = null;
@@ -3417,12 +3424,12 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       // person and the car stay for judging size.
       ...SCALE_FIGURES.filter((item) => item.kind === "person" || item.kind === "car").map((item) => ({ key: `figure:${item.kind}`, group: figureGroup[item.kind] || "People and cars", icon: item.icon, name: item.name, size: `${formatFeetFine(item.width).construction} × ${formatFeetFine(item.depth).construction}`, note: "To judge size. Stands where you put it and doesn't count in the cost." })),
     ];
-    const order = ["Living", "Dining", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Sauna and cool store", "People and cars"];
+    const order = ["Living", "Dining", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Windows", "Sauna and cool store", "People and cars"];
     const groups = [...new Set(cards.map((item) => item.group))].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
     const picked = cards.find((item) => item.key === furnishKind);
     const free = furnishKind?.startsWith("figure:") || furnishing(furnishKind)?.free;
     box.innerHTML = `<div class="solar-panel tpl-panel">
-      <p class="fine">${picked ? `${free ? "Click where it goes" : "Move near a wall and click"} to place the ${escapeHtml(picked.name.toLowerCase())}. Shift-click keeps it in hand. Esc puts it back.` : "Pick a piece. Most sit with their back to the nearest wall; a lamp, a chair, and the size-check pieces stand where you put them."}</p>
+      <p class="fine">${picked ? `${free ? "Click where it goes" : furnishing(furnishKind)?.window ? "Move near a window and click" : "Move near a wall and click"} to place the ${escapeHtml(picked.name.toLowerCase())}. Shift-click keeps it in hand. Esc puts it back.` : "Pick a piece. Most sit with their back to the nearest wall; a lamp, a chair, and the size-check pieces stand where you put them."}</p>
       ${groups.map((group) => `<p class="opt-label">${group}</p>
         <div class="tpl-grid">${cards.filter((item) => item.group === group).map((item) => `
           <button type="button" class="tpl-card furn-card" data-furnish="${item.key}" aria-pressed="${item.key === furnishKind}" title="${escapeAttr(item.note)}">
@@ -5367,7 +5374,9 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     const detail = kind === "planLabel"
       ? item.text
       : spec
-        ? `${spec.w} × ${spec.d} in, ${spec.h} in tall. ${spec.note} ${item.kind === "chair" ? "Drag it to move it; near a desk it pulls up to it." : spec.free ? "Drag it to move it; it stands where you put it." : "Drag it to move it; it sits back against the nearest wall."} R or the Arrange bar turns it.${item.link ? (item.link.system === "plumbing" ? " It is also its plumbing point, so pipes, code checks, and cost follow it." : " It is also its 240 V outlet, so its circuit and cost follow it.") : ""}`
+        ? item.kind === "curtain"
+          ? `${curtainFabric(item.curtain?.fabric).label}, ${(item.curtain?.drop || "floor") === "sill" ? "sill length" : "floor length"}${item.curtain?.top ? `, rod ${plainFeet(item.curtain.top)} up` : ""}. The rod sits 4 in. above the window and reaches 6 in. past each side; floor length stops ½ in. above the floor, sill length 4 in. below the sill. It follows its window when the window moves. Drag it to another window to move it.`
+          : `${spec.w} × ${spec.d} in, ${spec.h} in tall. ${spec.note} ${item.kind === "chair" ? "Drag it to move it; near a desk it pulls up to it." : spec.free ? "Drag it to move it; it stands where you put it." : "Drag it to move it; it sits back against the nearest wall."} R or the Arrange bar turns it.${item.link ? (item.link.system === "plumbing" ? " It is also its plumbing point, so pipes, code checks, and cost follow it." : " It is also its 240 V outlet, so its circuit and cost follow it.") : ""}`
         : `${plainPiece(item.kind)}. Drag it on the plan to move it.`;
     const unlinked = spec?.link && !item.link ? " Not against a wall, so it has no plumbing or power point yet." : "";
     const remove = kind === "furniture" ? "Delete furniture" : kind === "siteFeature" ? "Delete this" : "Delete note";
@@ -5378,11 +5387,28 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         <label class="measure-tile"><input id="piece-width" value="${escapeAttr(plainFeet(item.width))}" autocomplete="off" inputmode="decimal" /><span>Width ↔</span></label>
         <label class="measure-tile"><input id="piece-depth" value="${escapeAttr(plainFeet(item.depth))}" autocomplete="off" inputmode="decimal" /><span>Depth ↕</span></label>
       </div>` : ""}
+      ${kind === "furniture" && item.kind === "curtain" ? `<p class="opt-label">Fabric</p><div class="swatch-row">${CURTAIN_FABRICS.map((f) => `<button type="button" class="chip" data-fabric="${f.id}" aria-pressed="${curtainFabric(item.curtain?.fabric).id === f.id}"><span class="swatch-dot" style="background:${f.color}"></span>${f.label}</button>`).join("")}</div>
+        <p class="opt-label">Length</p><div class="swatch-row">${CURTAIN_DROPS.map((d) => `<button type="button" class="chip" data-drop="${d.id}" aria-pressed="${(item.curtain?.drop || "floor") === d.id}">${d.label}</button>`).join("")}</div>
+        ${item.curtain?.openingId ? "" : `<p class="fine">Not on a window: drag it next to one.</p>`}` : ""}
       ${kind === "furniture" && /^dining-\d+$/.test(item.kind || "") ? `<p class="opt-label">Seats</p><div class="swatch-row">${DINING_SEATS.map((n) => `<button type="button" class="chip" data-seats="${n}" aria-pressed="${item.kind === `dining-${n}`}">${n}</button>`).join("")}</div>` : ""}
       <p>${escapeHtml(detail + (unlinked || ""))}</p>
       ${quietDelete(remove)}
     `;
     inspector.querySelector("#edit-delete").addEventListener("click", eraseSelection);
+    // Curtains: fabric and length.
+    for (const [attr, key] of [["data-fabric", "fabric"], ["data-drop", "drop"]]) {
+      inspector.querySelectorAll(`[${attr}]`).forEach((button) => button.addEventListener("click", () => {
+        const next = cloneHouse(house);
+        const target = next.furniture.find((entry) => entry.id === item.id);
+        if (!target) return;
+        target.curtain = { ...(target.curtain || {}), [key]: button.getAttribute(attr) };
+        Object.assign(target, furnishPose(next, target.kind, { x: target.x, y: target.y }, target.rotation || 0, 3, target.id, target));
+        delete target.wallId;
+        commit(next, house, key === "fabric" ? "changing the curtain fabric" : "changing the curtain length");
+        announce(key === "fabric" ? `${curtainFabric(target.curtain.fabric).label} curtains.` : target.curtain.drop === "sill" ? "Sill length: they end 4 in. below the sill." : "Floor length: they stop ½ in. above the floor.");
+        publish();
+      }));
+    }
     // A dining table's seat count: a longer or shorter table with that many chairs.
     inspector.querySelectorAll("[data-seats]").forEach((button) => button.addEventListener("click", () => {
       const seats = Number(button.dataset.seats);
@@ -5402,6 +5428,8 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
           const target = next.furniture.find((entry) => entry.id === item.id);
           if (!target) return;
           target[key] = feet;
+          // A typed curtain width stays put instead of following its window.
+          if (target.kind === "curtain" && key === "width") target.curtain = { ...(target.curtain || {}), typed: true };
           // A furnishing keeps its back to the wall at its new size.
           if (isFurnishing(target)) Object.assign(target, furnishPose(next, target.kind, { x: target.x, y: target.y }, target.rotation || 0, 3, target.id, target));
           delete target.wallId;
