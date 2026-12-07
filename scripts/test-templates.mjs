@@ -137,5 +137,29 @@ console.log(`templates: ${TEMPLATES.length} templates place, roof, turn, and cos
   const share = southGlass / floor;
   assert.ok(share > 0.05 && share < 0.07, `south glass about 6% of the floor (${(share * 100).toFixed(1)}%)`);
   assert.ok(takeoff(s).some((r) => r.id === "larsen-truss-wall" && r.quantity > 0), "Larsen-truss wall is a cost line");
+  // Barndominium Life's eleven H-shaped plans.
+  const { BARNDO_PLANS } = await import("../src/build/barndoPlans.js");
+  const barndos = TEMPLATES.filter((t) => t.group === "Barndominium (H-shaped)");
+  assert.equal(barndos.length, 11, "all eleven ranked plans");
+  for (const plan of BARNDO_PLANS) {
+    for (let i = 0; i < plan.rooms.length; i += 1) for (let j = i + 1; j < plan.rooms.length; j += 1) {
+      const [a, b] = [plan.rooms[i], plan.rooms[j]];
+      assert.ok(!(a[2] < b[4] - 0.01 && b[2] < a[4] - 0.01 && a[3] < b[5] - 0.01 && b[3] < a[5] - 0.01), `${plan.id}: ${a[0]} and ${b[0]} overlap`);
+    }
+  }
+  for (const t of barndos) {
+    const g = templateGeometry(t);
+    assert.equal(g.warnings.length, 0, `${t.id} openings all land: ${g.warnings}`);
+    const placed = placeTemplate(base, t, { x: 300, y: 300 }, 0, id).house;
+    assert.ok(validate(decorateHouse(structuredClone(placed))), `${t.id} matches the schema: ${JSON.stringify(validate.errors?.slice(0, 2))}`);
+    assert.equal(placed.rooms.length - base.rooms.length, g.rooms.length, `${t.id} keeps every room`);
+    const { evaluateRules } = await import("../src/rules/index.js");
+    const narrow = evaluateRules(decorateHouse(structuredClone(placed))).filter((r) => r.id.startsWith("hall-") && placed.rooms.some((room) => room.id === r.target?.id && !base.rooms.some((b) => b.id === room.id)));
+    assert.equal(narrow.length, 0, `${t.id}: no hall under 3 ft wide (${narrow.map((r) => r.title)})`);
+  }
+  // HB-40501 publishes 4,593 heated sq ft; the measured rooms should agree within 3%.
+  const bernice = BARNDO_PLANS.find((p) => p.id === "HB-40501");
+  const heated = bernice.rooms.filter((r) => !r[6]?.kind && !/Garage/.test(r[1])).reduce((sum, r) => sum + (r[4] - r[2]) * (r[5] - r[3]), 0);
+  assert.ok(Math.abs(heated - 4593) / 4593 < 0.03, `HB-40501 heated ${Math.round(heated)} vs 4,593 sq ft`);
   console.log(`passive solar templates: Melliodora with a glass greenhouse; Sharp ${Math.round(floor)} sq ft, south glass ${(share * 100).toFixed(1)}% of floor`);
 }
