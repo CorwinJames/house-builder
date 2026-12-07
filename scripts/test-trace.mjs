@@ -109,7 +109,41 @@ assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 
 house.furniture = house.furniture.filter((f) => f.id !== "furn-1");
 syncFurnishings(house);
 assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 1, "deleting the toilet deletes its point");
-assert.equal(FURNISHINGS.length, 33);
+assert.equal(FURNISHINGS.length, 34);
+// Curtains snap to the nearest window, on the side the pointer is, sized from it.
+{
+  const c = decorateHouse(structuredClone(sample));
+  const win = c.openings.find((o) => o.id === "win-living-s");
+  const wall = c.walls.find((w) => w.id === win.wallId);
+  const midX = Math.min(wall.start.x, wall.end.x) + win.offset + win.width / 2;
+  const inside = { x: midX, y: wall.start.y + 2 };
+  const curtain = makeFurnishing(c, "curtain", inside, 0, "furn-curtain");
+  assert.equal(curtain.curtain.openingId, "win-living-s", "snaps to the living room window");
+  assert.ok(Math.abs(curtain.width - (win.width + 1)) < 0.01, `rod 6 in. past each side (${curtain.width})`);
+  assert.ok(curtain.y > wall.start.y + wall.thickness / 2, "hangs on the room side");
+  assert.ok(Math.abs(curtain.x - midX) < 0.01, "centred on the window");
+  assert.ok(Math.abs(curtain.curtain.top - (win.sill + win.height + 4 / 12)) < 0.01, "rod 4 in. above the window");
+  assert.ok(curtain.curtain.bottom < 0.05, "floor length by default");
+  assert.equal(curtain.curtain.fabric, "hemp");
+  const outside = makeFurnishing(c, "curtain", { x: midX, y: wall.start.y - 2 }, 0, "x");
+  assert.ok(outside.y < wall.start.y, "the other side when the pointer is outside");
+  const none = makeFurnishing(c, "curtain", { x: midX, y: wall.start.y + 20 }, 0, "x");
+  assert.equal(none.curtain.openingId, null, "no window within 4 ft: not on a window");
+  // Sill length and a fabric, kept through a re-pose.
+  curtain.curtain = { ...curtain.curtain, drop: "sill", fabric: "ramie" };
+  Object.assign(curtain, furnishPose(c, "curtain", { x: curtain.x, y: curtain.y }, 0, 3, curtain.id, curtain));
+  delete curtain.wallId; // as the editor does after a re-pose
+  assert.ok(Math.abs(curtain.curtain.bottom - (win.sill - 4 / 12)) < 0.01, "sill length ends 4 in. below the sill");
+  assert.equal(curtain.curtain.fabric, "ramie");
+  // It follows its window when the window gets wider.
+  c.furniture.push(curtain);
+  win.width += 2;
+  syncFurnishings(c);
+  const moved = c.furniture.find((f) => f.id === "furn-curtain");
+  assert.ok(Math.abs(moved.width - (win.width + 1)) < 0.01, `follows a wider window (${moved.width} vs ${win.width + 1}, ${JSON.stringify(moved.curtain)})`);
+  const validateCurtain = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  assert.ok(validateCurtain(decorateHouse(structuredClone(c))), `curtains match the schema: ${JSON.stringify(validateCurtain.errors?.slice(0, 2))}`);
+}
 // A bathtub against a wall is its plumbing tub point, with its long side to the wall.
 {
   const tub = makeFurnishing(house, "bathtub", { x: 100 - 13, y: 100 + 5 }, 0, "furn-tub");
@@ -129,7 +163,14 @@ console.log("trace and furnish ok");
 // ---- 3D models stand on the floor at their real size, front toward plan +y.
 const THREE = await import("three");
 const { furnishingModel } = await import("../src/render/furnish3d.js");
-for (const spec of FURNISHINGS) {
+// Curtains hang from their rod to the floor or the sill, not from the floor up to a fixed height.
+{
+  const model = furnishingModel({ id: "c", kind: "curtain", x: 0, y: 0, rotation: 0, width: 9, depth: 5 / 12, curtain: { fabric: "linen", drop: "sill", top: 6.83, bottom: 2.17 } });
+  const box = new THREE.Box3().setFromObject(model);
+  assert.ok(Math.abs(box.min.y - 2.17) < 0.02 && Math.abs(box.max.y - 6.83) < 0.05, `curtain hangs from the rod to below the sill (${box.min.y.toFixed(2)}–${box.max.y.toFixed(2)})`);
+  assert.ok(box.max.x - box.min.x <= 9.05, "curtain as wide as its rod");
+}
+for (const spec of FURNISHINGS.filter((item) => !item.window)) {
   const model = furnishingModel({ id: "m", kind: spec.kind, x: 0, y: 0, rotation: 0, width: spec.w / 12, depth: spec.d / 12 });
   const box = new THREE.Box3().setFromObject(model);
   assert.ok(Math.abs(box.min.y) < 0.01, `${spec.kind} sits on the floor`);

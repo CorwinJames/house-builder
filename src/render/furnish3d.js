@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DINING_LENGTHS, diningChairs, furnishingHeight } from "../build/furnish.js";
+import { DINING_LENGTHS, curtainFabric, diningChairs, furnishingHeight } from "../build/furnish.js";
 
 const FURN_MATS = {};
 function furnMat(color, opacity = 1) {
@@ -87,6 +87,20 @@ export function furnishingModel(item) {
       block(W * 0.4, 0.02, D * 0.6, -W * 0.22, H, 0.05, 0xa9b4ba);
       block(W * 0.4, 0.02, D * 0.6, W * 0.22, H, 0.05, 0xa9b4ba);
       break;
+    case "curtain": {
+      // Fabric in soft folds from the rod down to the floor or just below the sill.
+      const top = Math.min(H, item.curtain?.top ?? 7.5);
+      const bottom = Math.max(0, item.curtain?.bottom ?? 0.05);
+      const color = parseInt(curtainFabric(item.curtain?.fabric).color.slice(1), 16);
+      const folds = Math.max(4, Math.round(W / 0.35));
+      const step = W / folds;
+      for (let i = 0; i < folds; i += 1) {
+        const deep = i % 2 === 0;
+        block(step * 1.02, top - bottom - 0.12, deep ? D * 0.5 : D * 0.3, -W / 2 + step * (i + 0.5), bottom, deep ? D * 0.05 : D * 0.15, color);
+      }
+      block(W, 0.07, 0.07, 0, top - 0.09, back + 0.1, 0x5f5040);
+      break;
+    }
     case "bathtub":
       // The tub, the water-blue basin sunk into its top, and the tap on the end wall side.
       block(W, H - 0.02, D, 0, 0, 0, white);

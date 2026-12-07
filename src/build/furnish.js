@@ -18,6 +18,8 @@ import { deviceFromClick } from "../electrical/design.js";
 
 const SIZES = {
   wayfairBath: { name: "Wayfair: Bathroom layout dimensions", url: "https://www.wayfair.com/sca/ideas-and-advice/rooms/bathroom-layout-dimensions-your-guide-to-bathroom-space-planning-T808" },
+  curtainRod: { name: "Wayfair: How to hang curtains (rod 4–6 in. above the frame and 4–6 in. past each side; floor length ½ in. above the floor)", url: "https://www.wayfair.com/sca/ideas-and-advice/guides/how-to-hang-curtains-T616" },
+  curtainApron: { name: "Williams-Sonoma: How to choose the right drapes (apron length about 4 in. below the sill)", url: "https://www.williams-sonoma.com/pages/ws-home/design-inspiration/advice/design-essentials/lighting/choose-the-right-drapes/" },
   bathtub: { name: "Wayfair: How to choose the right bathtub dimensions (alcove tub 60 × 30 × 16 in.)", url: "https://www.wayfair.com/sca/ideas-and-advice/guides/how-to-choose-the-right-bathtub-dimensions-T11392" },
   showerSize: { name: "Wayfair Canada: Bathroom space planning (shower 36 × 36 in.)", url: "https://www.wayfair.ca/sca/ideas-and-advice/rooms/bathroom-space-planning-guidelines-T808" },
   itemfits: { name: "ItemFits: Furniture and appliance dimensions", url: "https://itemfits.com/blog/furniture-dimensions-database-standard-sizes" },
@@ -88,6 +90,7 @@ export function diningChairs(seats) {
 export const FURNISHINGS = [
   { kind: "toilet", group: "Bath", name: "Toilet", icon: "🚽", w: 20, d: 30, h: 30, link: { system: "plumbing", kind: "toilet" }, source: "wayfairBath", note: "20 in. wide, 28–30 in. deep." },
   { kind: "bath-sink", group: "Bath", name: "Bathroom sink", icon: "🚰", w: 30, d: 21, h: 34, link: { system: "plumbing", kind: "lavatory" }, source: "wayfairBath", note: "Vanity 24–72 in. wide, 20–21 in. deep, 32–36 in. tall; 30 in. here." },
+  { kind: "curtain", group: "Windows", name: "Curtains", icon: "🪟", w: 60, d: 5, h: 120, window: true, source: "curtainRod", note: "Hangs on the room side of the nearest window: the rod 4 in. above the window and 6 in. past each side. Pick hemp, cotton, linen, or ramie, and floor or sill length, on its card." },
   { kind: "bathtub", group: "Bath", name: "Bathtub", icon: "🛁", w: 60, d: 30, h: 16, link: { system: "plumbing", kind: "tub" }, source: "bathtub", note: "Alcove tub 60 × 30 in., 16 in. tall, the most common size. Its long side goes against the wall." },
   { kind: "shower", group: "Bath", name: "Shower", icon: "🚿", w: 36, d: 36, h: 80, link: { system: "plumbing", kind: "shower" }, source: "showerSize", note: "Standing shower 36 × 36 in. inside. The glass height is drawn, not cited." },
   { kind: "kitchen-sink", group: "Kitchen", name: "Kitchen sink", icon: "🍽", w: 36, d: 24, h: 36, link: { system: "plumbing", kind: "kitchen-sink" }, source: "cabinets", note: "Sink base cabinet: 24 in. deep, 36 in. tall; 36 in. wide here." },
@@ -171,6 +174,7 @@ export function furnishPose(house, kind, point, rotation = 0, reach = 3, ignoreI
   const spec = furnishing(kind);
   if (!spec) return { x: point.x, y: point.y, rotation, wallId: null };
   if (kind === "chair") return chairPose(house, point, rotation, ignoreId, size);
+  if (spec.window) return curtainPose(house, point, rotation, size);
   if (spec.free) return { x: round(point.x), y: round(point.y), rotation, wallId: null };
   // A piece given its own size (typed on its card) keeps it.
   const width = Number(size?.width) > 0 ? Number(size.width) : inch(spec.w);
@@ -188,6 +192,98 @@ export function furnishPose(house, kind, point, rotation = 0, reach = 3, ignoreI
 
 function round(value) {
   return Math.round(value * 1000) / 1000;
+}
+
+// Curtains: fabric, length, and how they hang (sources: curtainRod, curtainApron).
+export const CURTAIN_FABRICS = [
+  { id: "hemp", label: "Hemp", color: "#CBBE9C" },
+  { id: "cotton", label: "Cotton", color: "#F3EFE6" },
+  { id: "linen", label: "Linen", color: "#DCCFB5" },
+  { id: "ramie", label: "Ramie", color: "#E3E1D2" },
+];
+export const CURTAIN_DROPS = [
+  { id: "floor", label: "Floor length" },
+  { id: "sill", label: "Sill length" },
+];
+const ROD_ABOVE = 4 / 12; // above the window top
+const ROD_PAST = 6 / 12; // past each side of the window
+const FLOOR_GAP = 0.5 / 12; // floor length stops this far above the floor
+const APRON = 4 / 12; // sill length ends this far below the sill
+const CURTAIN_DEPTH = 5 / 12;
+
+export function curtainFabric(id) {
+  return CURTAIN_FABRICS.find((item) => item.id === id) || CURTAIN_FABRICS[0];
+}
+
+/** A curtain hung on one side of a window. `side` is +1 or -1 along the wall's left normal. */
+function curtainFit(house, opening, side, info = {}, keepWidth = null) {
+  const wall = (house.walls || []).find((item) => item.id === opening.wallId);
+  if (!wall) return null;
+  const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) || 1;
+  const ux = (wall.end.x - wall.start.x) / len;
+  const uy = (wall.end.y - wall.start.y) / len;
+  const nx = -uy * side;
+  const ny = ux * side;
+  const mid = (Number(opening.offset) || 0) + (Number(opening.width) || 0) / 2;
+  const out = (Number(wall.thickness) || 0.5) / 2 + CURTAIN_DEPTH / 2 + 0.02;
+  const sill = Number(opening.sill) || 0;
+  const drop = info.drop === "sill" ? "sill" : "floor";
+  const top = sill + (Number(opening.height) || 4) + ROD_ABOVE;
+  const bottom = drop === "sill" ? Math.max(FLOOR_GAP, sill - APRON) : FLOOR_GAP;
+  const turn = (Math.atan2(-nx, ny) * 180) / Math.PI;
+  return {
+    x: round(wall.start.x + ux * mid + nx * out),
+    y: round(wall.start.y + uy * mid + ny * out),
+    rotation: round(((turn % 360) + 360) % 360),
+    width: round(keepWidth || (Number(opening.width) || 3) + 2 * ROD_PAST),
+    depth: round(CURTAIN_DEPTH),
+    wallId: wall.id,
+    curtain: { fabric: curtainFabric(info.fabric).id, drop, openingId: opening.id, side, top: round(top), bottom: round(bottom), ...(keepWidth ? { typed: true } : {}) },
+  };
+}
+
+/**
+ * Curtains snap to the nearest window within 4 ft of the point, on the side of
+ * the wall the point is on. A width typed on the card stays while it hangs on
+ * the same window. With no window near, it stays at the point and has no
+ * `openingId` (placing it then is refused).
+ */
+function curtainPose(house, point, rotation, size) {
+  const info = size?.curtain || {};
+  let best = null;
+  for (const opening of house?.openings || []) {
+    if (opening.type !== "window") continue;
+    const wall = (house.walls || []).find((item) => item.id === opening.wallId);
+    if (!wall) continue;
+    const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) || 1;
+    const ux = (wall.end.x - wall.start.x) / len;
+    const uy = (wall.end.y - wall.start.y) / len;
+    const along = (point.x - wall.start.x) * ux + (point.y - wall.start.y) * uy;
+    const across = -(point.x - wall.start.x) * uy + (point.y - wall.start.y) * ux;
+    const a = Number(opening.offset) || 0;
+    const b = a + (Number(opening.width) || 0);
+    const gap = Math.max(0, a - along, along - b);
+    const dist = Math.hypot(gap, across);
+    if (dist <= 4 && (!best || dist < best.dist)) best = { opening, dist, side: across >= 0 ? 1 : -1 };
+  }
+  if (!best) return { x: point.x, y: point.y, rotation, wallId: null, curtain: { ...info, openingId: null } };
+  const same = info.typed && info.openingId === best.opening.id && info.side === best.side && Number(size?.width) > 0;
+  return curtainFit(house, best.opening, best.side, info, same ? Number(size.width) : null);
+}
+
+/** Keep each curtain on its window when the window or wall moves; mutates. */
+export function followWindows(house) {
+  for (const item of house.furniture || []) {
+    const info = item.curtain;
+    if (item.kind !== "curtain" || !info?.openingId) continue;
+    const opening = (house.openings || []).find((entry) => entry.id === info.openingId);
+    if (!opening) {
+      item.curtain = { ...info, openingId: null };
+      continue;
+    }
+    const fit = curtainFit(house, opening, info.side || 1, info, info.typed ? item.width : null);
+    if (fit) Object.assign(item, { x: fit.x, y: fit.y, rotation: fit.rotation, width: fit.width, curtain: fit.curtain });
+  }
 }
 
 /**
@@ -227,8 +323,9 @@ export function makeFurnishing(house, kind, point, rotation = 0, id = nextId("fu
     x: pose.x,
     y: pose.y,
     rotation: pose.rotation,
-    width: inch(spec.w),
-    depth: inch(spec.d),
+    width: pose.width || inch(spec.w),
+    depth: pose.depth || inch(spec.d),
+    ...(pose.curtain ? { curtain: pose.curtain } : {}),
   };
 }
 
@@ -245,6 +342,7 @@ export function backPoint(item) {
  * the wall behind the piece, and removes points whose piece is gone. Mutates.
  */
 export function syncFurnishings(house) {
+  followWindows(house);
   house.plumbing = house.plumbing || { fixtures: [] };
   house.plumbing.fixtures = house.plumbing.fixtures || [];
   house.electrical = house.electrical || { devices: [] };
