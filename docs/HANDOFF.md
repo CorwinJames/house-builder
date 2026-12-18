@@ -1,6 +1,6 @@
 # House Builder: handoff brief (for Claude, and back to Grok Bot)
 
-Last updated by Claude: 2026-11-16. Main includes PR #42 (line up selections from the Arrange bar). Plan schema is 8.
+Last updated by Claude: 2026-12-18. Main includes the Brief and Warmth tools. Plan schema is 8.
 
 ## The project
 James Corwin and his wife Sophie are planning a small house built from natural materials, with hempcrete preferred. It sits on about 5 acres in Jefferson County, WA. They'll start small and add on later. Sophie does the design. James does the finish work himself: paint, flooring and tile.
@@ -56,6 +56,8 @@ Read the code before you change anything. Don't trust this brief on implementati
 - **Sharper sun and shadows (for Sophie):** sun patches through windows are traced along straight lines from the sun, so the patch depends on the window's size and height, the wall's thickness (the window's sides and head cut it at an angle), and the real roof above (a high gable rake shades less than a low eave). The roof now throws its whole shadow on the ground in the plan and in 3D, where before only walls did in the plan and a flat ring stood in for the roof in 3D. Also fixed: the Sun panel failed when the page opened with the sun already on.
 - **Seasons (for Sophie):** the Sun panel has Winter, Spring, Summer, and Fall buttons (Dec 21, Mar 20, Jun 21, Sep 22) that move the sun for that day at the chosen time. With no real lot, the panel asks once where the house is (a town, or lat, lon) and uses that place; the Solar tool uses the same place.
 - **Speed (Nov 17):** switching Plan / Build / View and dragging went from 5–12 s to under 1 s on a busy plan. The 3D view no longer redraws 60 times a second when nothing moves, skips work while hidden, and rebuilds less often during a drag; floor area, cost, and warnings are worked out once per edit instead of on every redraw and click.
+- **Brief tool (from the Finch article):** list the rooms you want with sizes, sun side, neighbours, and doors; the panel scores the drawing against it, says what fails and by how much, and says when the brief can't fit in the floor drawn.
+- **Warmth tool:** month-by-month heat lost vs sun and people/cooking, per room and for the house, after Keith Sharp's monthly balance and ISO 13790. Pick the window glass first (four choices with published values); indoor temperature, airtightness, fresh air, and roof/floor R are typed or picked.
 - **Plan schema 7:** furniture icons, labels, site features, and outdoor and study areas.
 
 ## Known leftovers and open questions
@@ -75,6 +77,7 @@ Read the code before you change anything. Don't trust this brief on implementati
 - Templates don't build single-slope (shed) roofs (the skywell house's inward roofs), stepped horse-head gable walls, second storeys, or roof ornaments. Platform and raised-floor heights in the templates are placeholders, except the minka's 50 cm. Front walls of Chinese halls are drawn as solid infill with windows, not lattice. Posts are not sized.
 - Tracing doesn't find curved walls or windows, and doesn't read a scale bar or dimension text: set the scale by clicking a line. Big pictures can fill the browser's storage (a toast says so); Drive still saves.
 - Furnishings have no clearance zones (space in front of a toilet or washer) yet, and a fridge has no outlet point.
+- Warmth: a room's heavy/medium/light class is the app's reading of its floor and walls; floor loss counts against outside air (reads high); eave shade is from noon on the 15th; skylights, the clerestory band, and greenhouse glass aren't counted; Larsen-truss, brick, and earth-infill walls have no R-value yet and are left out.
 - Many "price needed" items are still open.
 - Improve tool: the lot's setbacks are still the assumed RR 1:5 defaults; soil isn't looked up from the app; a stretched or rounded plan moves doors and windows in proportion and may need them nudged. Clay partitions, earthen floors, and the foundation have no published prices yet.
 - Improve tool: windows have no stored R-value and the house has no airtightness number, so those are advice notes, not edits. The 20 in. R-40 hempcrete wall is a placeholder assembly. The water-heater suggestion measures straight along-the-wall distances, not the routed pipe.

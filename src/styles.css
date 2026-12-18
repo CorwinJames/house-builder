@@ -1871,3 +1871,31 @@ button.status-chip[aria-expanded="true"]::after { content: " ▴"; }
 
 /* Curtain fabric chips: a dot in the fabric's colour. */
 .swatch-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; border: 1px solid rgba(0, 0, 0, 0.25); vertical-align: -1px; }
+
+/* Brief tool */
+.improve-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.brief-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.brief-row input { padding: 4px 7px; border-radius: 8px; border: 1px solid rgba(42, 36, 27, 0.2); font: inherit; background: rgba(255, 255, 255, 0.8); }
+.brief-edit .opt-label { margin-top: 4px; }
+.brief-fails { color: #A23B2A; }
+.brief-short { color: #A23B2A; }
+.link-btn { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.link-btn:hover { color: #2F6F9E; }
+
+/* Warmth tool */
+.warmth-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 96px; padding-top: 4px; }
+.warmth-month { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 2px; }
+.warmth-bar { display: flex; flex-direction: column-reverse; justify-content: flex-start; height: 100%; border-radius: 3px; overflow: hidden; background: rgba(42, 36, 27, 0.05); }
+.warmth-bar span { display: block; flex: none; }
+.w-sun { background: #F4B23A; }
+.w-people { background: #C9A27E; }
+.w-need { background: #6C8EAD; }
+.warmth-label { text-align: center; font-size: 0.68rem; }
+.is-warm { text-decoration: underline; text-decoration-color: #D9480F; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.warmth-key span[class^="w-"] { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; margin-left: 4px; }
+.warmth-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
+.warmth-table th { text-align: left; font-weight: 600; border-bottom: 1px solid rgba(42, 36, 27, 0.15); padding: 3px 4px; }
+.warmth-table td { padding: 3px 4px; border-bottom: 1px solid rgba(42, 36, 27, 0.07); cursor: pointer; }
+.warmth-table tr.is-on td { background: rgba(47, 158, 68, 0.12); }
+.warmth-table tbody tr:hover td { background: rgba(42, 36, 27, 0.05); }

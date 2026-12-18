@@ -128,7 +128,31 @@
             "lon": { "type": "number" },
             "source": { "type": "string" },
             "url": { "type": "string" },
-            "checked": { "type": "string" }
+            "checked": { "type": "string" },
+            "monthly": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Monthly means for the Warmth check: outdoor temperature (°F) and sun on a vertical wall facing each way (kWh/m² a month).",
+              "properties": {
+                "tempF": { "type": "array", "maxItems": 12, "items": { "type": ["number", "null"] } },
+                "sun": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "south": { "type": "array", "maxItems": 12, "items": { "type": ["number", "null"] } },
+                    "east": { "type": "array", "maxItems": 12, "items": { "type": ["number", "null"] } },
+                    "west": { "type": "array", "maxItems": 12, "items": { "type": ["number", "null"] } },
+                    "north": { "type": "array", "maxItems": 12, "items": { "type": ["number", "null"] } }
+                  }
+                },
+                "years": { "type": "string" },
+                "lat": { "type": "number" },
+                "lon": { "type": "number" },
+                "source": { "type": "string" },
+                "url": { "type": "string" },
+                "checked": { "type": "string" }
+              }
+            }
           }
         },
         "climateChoice": { "enum": ["auto", "cold", "moderate", "hot"] }
@@ -231,7 +255,37 @@
       "properties": {
         "ceilingR": { "type": "number" },
         "floorR": { "type": "number" },
-        "note": { "type": "string" }
+        "note": { "type": "string" },
+        "indoorF": { "type": "number", "description": "Indoor temperature to hold in winter, °F (the Warmth check)." },
+        "glass": { "enum": ["double-low", "double-high", "triple", "triple-ph"], "description": "Window glass for the house, from the Warmth check's list (published U-factor and SHGC)." },
+        "ach50": { "type": "number", "minimum": 0, "description": "Air changes an hour at 50 Pa (blower door). The energy code allows 4.0." },
+        "ventilation": { "enum": ["hrv", "exhaust"], "description": "Fresh air with heat recovery, or an exhaust fan only." }
+      }
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The rooms wanted, scored against the drawing by the Brief tool.",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "count": { "type": "integer", "minimum": 1 },
+              "min": { "type": "number", "minimum": 0 },
+              "max": { "type": "number", "minimum": 0 },
+              "sun": { "enum": ["south", "east", "west", "north"] },
+              "nextTo": { "type": "array", "items": { "type": "string" } },
+              "doorTo": { "type": "array", "items": { "type": "string" } },
+              "rooms": { "type": "array", "items": { "type": "string" }, "description": "Rooms picked by hand; without it, rooms are found by name." }
+            }
+          }
+        }
       }
     }
   },
