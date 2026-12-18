@@ -49,6 +49,8 @@ import { openingFits, snapOpeningOffset } from "../build/openings.js";
 import { alignTargets, snapPoint, snapScale } from "../build/alignSnap.js";
 import { REVIEW_SOURCES, applyEdits, reviewHouse } from "../efficiency/review.js";
 import { lookUpLot } from "../site/lookup.js";
+import { BRIEF_SOURCES, SIDES, newLine, roomArea, scoreBrief } from "../brief/brief.js";
+import { COMFORT_SOURCES, GLASS, GTI_AZIMUTH, MONTHS, comfortReport, monthlyFromArchive } from "../efficiency/comfort.js";
 import { FINE_GRID_FT, placePoint, projectOntoWall, snapAngleNear, snapToGrid, snapTranslation } from "../build/snap.js";
 import { tidyHouse, wallsTouchingRoom } from "../build/tidy.js";
 import {
@@ -137,6 +139,8 @@ const TOOLS = [
   { id: "roof", label: "Roof", icon: "△", tip: "Roof shape, pitch, eaves, and a clerestory band of high glass" },
   { id: "solar", label: "Solar", icon: "☀", tip: "Passive solar: sun angles, eaves, awnings, and roof pitch" },
   { id: "improve", label: "Improve", icon: "✦", tip: "Suggested edits to make the house use less energy: see each one, turn it on and off, accept it" },
+  { id: "brief", label: "Brief", icon: "☰", tip: "The rooms you want, and how close the drawing is: sizes, sun, neighbours, doors" },
+  { id: "warmth", label: "Warmth", icon: "🌡", tip: "Sun and heat month by month: which rooms run cold or warm, and how much the sun heats the house" },
   { id: "electrical", label: "Power", icon: "⚡", tip: "Place outlets, lights, and the panel" },
   { id: "plumbing", label: "Water", icon: "💧", tip: "Place sinks, toilets, and the entry" },
   { id: "site", label: "Site", icon: "🌳", tip: "Place the well, tank, and field" },
@@ -183,6 +187,8 @@ const TOOL_HINTS = {
   roof: "Click a roof to pick it. Each building has its own form, ridge, curve, and platform. Clerestory adds a band of high glass between a low roof and a raised one.",
   solar: "Pick a place, then click a window to see its noon sun through the year. The panel suggests eaves, awnings, and roof pitch.",
     improve: "Each suggestion can be shown on the plan and in 3D, hidden again to compare, and accepted. Nothing changes until you accept.",
+  brief: "List the rooms you want. Each one is found by name in the drawing and checked: size, sun, which rooms it sits beside, and doors. Click a room on the plan to select it.",
+  warmth: "Pick the window glass. Then each room shows how much of its heat the sun covers, the months it runs warm, and the heat still needed. Click a room or a row to select it.",
   skylight: "Pick a size, then click inside a room. Turn on Sun and shade to see the light it lets in.",
   electrical: "Click a wall to place a device. Other systems fade.",
   plumbing: "Click a wall to place a fixture. Other systems fade.",
@@ -385,6 +391,9 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   let enteredGroup = null;
   // The Solar tool's panel state (not saved in the house file).
   const solarUi = { focusId: null, results: [], query: "", searchNote: "", searching: false, climateBusy: false, climateNote: "", climateTriedFor: "" };
+  // The Brief and Warmth tools' panel state (not saved in the house file).
+  const briefUi = { open: null, picking: null, adding: "" };
+  const warmthUi = { busy: false, note: "", triedFor: "", room: null };
   const houseStamps = new WeakMap();
   let houseStampNext = 1;
   const houseStamp = (doc) => {
@@ -465,7 +474,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (!button) return;
     tool = button.dataset.tool;
     if (tool !== "select") document.dispatchEvent(new CustomEvent("prefer-place"));
-    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve") optionsOpen = true;
+    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve" || tool === "brief" || tool === "warmth") optionsOpen = true;
     publish();
     onChange();
     if (tool === "site") {
@@ -1680,6 +1689,12 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       return true;
     }
     if (tool === "improve") {
+      publish();
+      return true;
+    }
+    if (tool === "brief" || tool === "warmth") {
+      const room = world ? roomUnderPoint(world) : null;
+      if (room) choose({ type: "room", id: room.id });
       publish();
       return true;
     }
@@ -4017,6 +4032,15 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       paintImproveOptions(box);
       return;
     }
+    if (tool === "brief" || tool === "warmth") {
+      const sel = selection?.type === "room" ? selection.id : "";
+      const panelKey = `${tool}|${houseStamp(house)}|${sel}|${JSON.stringify(tool === "brief" ? briefUi : warmthUi)}`;
+      if (panelKey === optionsKey && box.childElementCount) return;
+      optionsKey = panelKey;
+      if (tool === "brief") paintBriefOptions(box);
+      else paintWarmthOptions(box);
+      return;
+    }
     if (key === optionsKey && box.childElementCount) {
       box.querySelector("[data-warn]")?.replaceChildren(document.createTextNode(warnings[0]?.message || ""));
       return;
@@ -5438,6 +5462,451 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         });
       }
     }
+  }
+
+  /** The smallest room under a plan point (rooms drawn inside rooms win). */
+  function roomUnderPoint(world) {
+    let best = null;
+    for (const room of house.rooms || []) {
+      if (!(room.polygon?.length >= 3) || !pointInRing(world, room.polygon)) continue;
+      const area = roomArea(room);
+      if (!best || area < best.area) best = { room, area };
+    }
+    return best?.room || null;
+  }
+
+  /** A typed number box: Enter or clicking away applies, Escape puts it back. Empty clears when allowed. */
+  function typedNumber(input, apply, { allowEmpty = false, min = 0 } = {}) {
+    if (!input) return;
+    const start = input.value;
+    let done = false;
+    const run = () => {
+      if (done || input.value === start) return;
+      const text = input.value.trim();
+      if (!text && allowEmpty) {
+        done = true;
+        apply(null);
+        return;
+      }
+      const value = Number(text.replace(/,/g, ""));
+      if (!Number.isFinite(value) || value < min) {
+        announce("Type a number.", false);
+        input.value = start;
+        return;
+      }
+      done = true;
+      apply(value);
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        input.value = start;
+        input.blur();
+      }
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      run();
+      input.blur();
+    });
+    input.addEventListener("change", run);
+  }
+
+  const sourceList = (sources, ids) => ids.map((id) => sources[id]).filter(Boolean)
+    .map((src) => `<li><a href="${escapeAttr(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.name)}</a></li>`).join("");
+
+  /** Change the brief: `edit(items)` returns the new list of lines. */
+  function editBrief(edit, note) {
+    const next = cloneHouse(house);
+    const items = edit((house.brief?.items || []).map((line) => ({ ...line, nextTo: [...(line.nextTo || [])], doorTo: [...(line.doorTo || [])] })));
+    next.brief = { items };
+    commit(next, house, note);
+    publish();
+  }
+
+  /**
+   * The Brief tool: the rooms wanted (name, how many, size range, sun side,
+   * neighbours, doors) and how the drawing scores against them, after Finch.
+   */
+  function paintBriefOptions(box) {
+    const report = scoreBrief(house);
+    const lines = house.brief?.items || [];
+    const pct = report.score === null ? null : Math.round(report.score * 100);
+    const linked = (a, b, kind) => (a[kind] || []).includes(b.id) || (b[kind] || []).includes(a.id);
+    const allRooms = (house.rooms || []).filter((room) => room.polygon?.length >= 3 && !["site", "study"].includes(room.areaKind));
+    const selectedRoom = selection?.type === "room" ? selection.id : null;
+    const card = (entry) => {
+      const { line } = entry;
+      const open = briefUi.open === line.id;
+      const others = lines.filter((other) => other.id !== line.id && String(other.name || "").trim());
+      const failed = entry.checks.filter((check) => !check.ok && !check.hidden);
+      const passed = entry.checks.filter((check) => check.ok);
+      const mark = entry.total && entry.met === entry.total ? "✓" : "✗";
+      const holdsSelected = selectedRoom && entry.rooms.some((room) => room.id === selectedRoom);
+      const roomsText = entry.rooms.length
+        ? `${entry.manual ? "Picked" : "Found by name"}: ${entry.rooms.map((room) => `<button type="button" class="link-btn" data-brief-room="${escapeAttr(room.id)}">${escapeHtml(room.name)}</button>`).join(", ")}`
+        : (entry.manual ? "No rooms picked." : `No room is named "${escapeHtml(line.name)}" yet.`);
+      const extra = entry.extra?.length ? ` <span class="fine">(${entry.extra.length} more room${entry.extra.length === 1 ? "" : "s"} with this name than the brief asks for: ${entry.extra.map((room) => escapeHtml(room.name)).join(", ")})</span>` : "";
+      const chips = (kind) => others.map((other) => `<button type="button" class="chip" data-brief-link="${kind}" data-a="${escapeAttr(line.id)}" data-b="${escapeAttr(other.id)}" aria-pressed="${linked(line, other, kind)}">${escapeHtml(other.name)}</button>`).join("") || `<span class="fine">Add another room first.</span>`;
+      return `<article class="improve-card brief-card${holdsSelected ? " is-on" : ""}" data-line="${escapeAttr(line.id)}">
+        <div class="improve-head">
+          <button type="button" class="improve-title" data-brief-open="${escapeAttr(line.id)}" aria-expanded="${open}">${mark} ${escapeHtml(line.name)}${(Number(line.count) || 1) > 1 ? ` × ${Number(line.count)}` : ""}</button>
+          <span class="fine">${entry.met} of ${entry.total}</span>
+        </div>
+        <p class="fine">${roomsText}${extra}</p>
+        ${failed.length ? `<ul class="improve-math brief-fails">${failed.map((check) => `<li>✗ ${escapeHtml(check.text)}</li>`).join("")}</ul>` : ""}
+        ${open ? `<div class="improve-why brief-edit">
+          ${passed.length ? `<ul class="improve-math">${passed.map((check) => `<li>✓ ${escapeHtml(check.text)}</li>`).join("")}</ul>` : ""}
+          <div class="brief-row">
+            <label>Name <input type="text" data-brief-field="name" value="${escapeAttr(line.name)}" size="14"></label>
+            <label>How many <input type="number" min="1" step="1" data-brief-field="count" value="${escapeAttr(Number(line.count) || 1)}" style="width:4em"></label>
+          </div>
+          <div class="brief-row">
+            <label>Size from <input type="text" inputmode="decimal" data-brief-field="min" value="${Number(line.min) > 0 ? escapeAttr(line.min) : ""}" placeholder="any" style="width:5em"></label>
+            <label>to <input type="text" inputmode="decimal" data-brief-field="max" value="${Number(line.max) > 0 ? escapeAttr(line.max) : ""}" placeholder="any" style="width:5em"> sq ft</label>
+          </div>
+          <p class="opt-label">Glass on the</p>
+          <div class="seg">${[["", "Any side"], ...SIDES.map((side) => [side, side[0].toUpperCase() + side.slice(1)])].map(([side, label]) => `<button type="button" class="chip" data-brief-sun="${side}" aria-pressed="${(line.sun || "") === side}">${label}</button>`).join("")}</div>
+          <p class="opt-label">Shares a wall with</p>
+          <div class="chip-row">${chips("nextTo")}</div>
+          <p class="opt-label">Has a door to</p>
+          <div class="chip-row">${chips("doorTo")}</div>
+          <p class="opt-label">Rooms</p>
+          <div class="chip-row">
+            <button type="button" class="chip" data-brief-byname aria-pressed="${!Array.isArray(line.rooms)}">Find by name</button>
+            <button type="button" class="chip" data-brief-pick aria-pressed="${briefUi.picking === line.id}">Pick rooms</button>
+          </div>
+          ${briefUi.picking === line.id ? `<div class="chip-row">${allRooms.map((room) => `<button type="button" class="chip" data-brief-toggle-room="${escapeAttr(room.id)}" aria-pressed="${entry.rooms.some((r) => r.id === room.id)}">${escapeHtml(room.name)}</button>`).join("")}</div>` : ""}
+          <button type="button" class="chip" data-brief-remove>Remove from the brief</button>
+        </div>` : ""}
+      </article>`;
+    };
+    const fit = report.fit;
+    box.innerHTML = `<div class="solar-panel improve-panel brief-panel">
+      <section class="solar-sec">
+        <p class="opt-label">Brief: ${pct === null ? "no rooms listed yet" : `${pct}% met (${report.met} of ${report.total} checks)`}</p>
+        <p class="fine">List the rooms you want. Each line finds its rooms by name in the drawing and checks the size, which side its glass faces, the rooms it sits beside, and its doors. After Finch, which scores plans against a brief.</p>
+        ${fit && fit.short > 0 ? `<p class="fine brief-short">The brief's smallest sizes add up to ${Math.round(fit.need).toLocaleString()} sq ft; the heated rooms drawn add up to ${Math.round(fit.drawn).toLocaleString()} sq ft, ${Math.round(fit.short).toLocaleString()} short (halls and walls not counted).</p>` : ""}
+        ${fit && fit.short === 0 ? `<p class="fine">The brief's smallest sizes add up to ${Math.round(fit.need).toLocaleString()} sq ft of the ${Math.round(fit.drawn).toLocaleString()} sq ft of heated rooms drawn.</p>` : ""}
+        <div class="brief-row">
+          <input type="text" id="brief-add-name" placeholder="Room name, like Bedroom" value="${escapeAttr(briefUi.adding)}" size="18">
+          <button type="button" class="chip" id="brief-add">Add to the brief</button>
+        </div>
+        ${!lines.length && allRooms.length ? `<button type="button" class="chip" id="brief-from-drawing">Start from the rooms drawn</button>` : ""}
+      </section>
+      ${report.lines.length ? `<section class="solar-sec improve-list">${report.lines.map(card).join("")}</section>` : ""}
+      <section class="solar-sec"><ul class="improve-src">${sourceList(BRIEF_SOURCES, Object.keys(BRIEF_SOURCES))}</ul></section>
+    </div>`;
+
+    const add = () => {
+      const input = box.querySelector("#brief-add-name");
+      const name = input.value.trim();
+      if (!name) {
+        announce("Type a room name first.", false);
+        return;
+      }
+      briefUi.adding = "";
+      const line = newLine(lines, name);
+      briefUi.open = line.id;
+      editBrief((items) => [...items, line], `adding ${name} to the brief`);
+    };
+    box.querySelector("#brief-add")?.addEventListener("click", add);
+    box.querySelector("#brief-add-name")?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        add();
+      }
+    });
+    box.querySelector("#brief-add-name")?.addEventListener("input", (event) => { briefUi.adding = event.target.value; });
+    box.querySelector("#brief-from-drawing")?.addEventListener("click", () => {
+      // One line per distinct room name, counted, with no sizes: a starting point to edit.
+      const counts = new Map();
+      for (const room of allRooms) {
+        const name = String(room.name || "").replace(/\s+\d+$/, "").trim();
+        if (name) counts.set(name, (counts.get(name) || 0) + 1);
+      }
+      editBrief(() => {
+        const items = [];
+        for (const [name, count] of counts) items.push({ ...newLine(items, name), count });
+        return items;
+      }, "starting the brief from the rooms drawn");
+      announce("Started the brief from the rooms drawn. Add sizes, sun, and neighbours to each line.");
+    });
+    box.querySelectorAll("[data-brief-open]").forEach((button) => button.addEventListener("click", () => {
+      briefUi.open = briefUi.open === button.dataset.briefOpen ? null : button.dataset.briefOpen;
+      briefUi.picking = null;
+      optionsKey = "";
+      publish();
+    }));
+    box.querySelectorAll("[data-brief-room]").forEach((button) => button.addEventListener("click", () => {
+      choose({ type: "room", id: button.dataset.briefRoom });
+      publish();
+    }));
+    box.querySelectorAll("[data-brief-link]").forEach((button) => button.addEventListener("click", () => {
+      const { briefLink: kind, a, b } = button.dataset;
+      const on = button.getAttribute("aria-pressed") === "true";
+      const names = Object.fromEntries(lines.map((line) => [line.id, line.name]));
+      editBrief((items) => items.map((line) => {
+        if (line.id !== a && line.id !== b) return line;
+        const other = line.id === a ? b : a;
+        const list = (line[kind] || []).filter((id) => id !== other);
+        // A link is stored once, on the line it was set from; turning it off clears both.
+        if (!on && line.id === a) list.push(other);
+        return { ...line, [kind]: list };
+      }), `${on ? "unlinking" : "linking"} ${names[a]} and ${names[b]}`);
+    }));
+    box.querySelectorAll(".brief-card").forEach((cardEl) => {
+      const id = cardEl.dataset.line;
+      const change = (patch, note) => editBrief((items) => items.map((line) => (line.id === id ? patch(line) : line)), note);
+      typedNumber(cardEl.querySelector('[data-brief-field="min"]'), (value) => change((line) => {
+        const next = { ...line };
+        if (value) next.min = value; else delete next.min;
+        return next;
+      }, "changing a brief size"), { allowEmpty: true });
+      typedNumber(cardEl.querySelector('[data-brief-field="max"]'), (value) => change((line) => {
+        const next = { ...line };
+        if (value) next.max = value; else delete next.max;
+        return next;
+      }, "changing a brief size"), { allowEmpty: true });
+      typedNumber(cardEl.querySelector('[data-brief-field="count"]'), (value) => change((line) => ({ ...line, count: Math.max(1, Math.round(value)) }), "changing how many"), { min: 1 });
+      const nameInput = cardEl.querySelector('[data-brief-field="name"]');
+      nameInput?.addEventListener("change", () => {
+        const name = nameInput.value.trim();
+        if (!name) {
+          announce("A brief line needs a name.", false);
+          return;
+        }
+        change((line) => ({ ...line, name }), "renaming a brief line");
+      });
+      nameInput?.addEventListener("keydown", (event) => { if (event.key === "Enter") nameInput.blur(); });
+      cardEl.querySelectorAll("[data-brief-sun]").forEach((button) => button.addEventListener("click", () => change((line) => {
+        const next = { ...line };
+        if (button.dataset.briefSun) next.sun = button.dataset.briefSun; else delete next.sun;
+        return next;
+      }, "choosing the sun side")));
+      cardEl.querySelector("[data-brief-byname]")?.addEventListener("click", () => {
+        briefUi.picking = null;
+        change((line) => {
+          const next = { ...line };
+          delete next.rooms;
+          return next;
+        }, "finding rooms by name");
+      });
+      cardEl.querySelector("[data-brief-pick]")?.addEventListener("click", () => {
+        briefUi.picking = briefUi.picking === id ? null : id;
+        const entry = report.lines.find((item) => item.line.id === id);
+        // Picking starts from the rooms found by name.
+        if (briefUi.picking && !Array.isArray(entry?.line.rooms)) change((line) => ({ ...line, rooms: entry.rooms.map((room) => room.id) }), "picking rooms by hand");
+        else {
+          optionsKey = "";
+          publish();
+        }
+      });
+      cardEl.querySelectorAll("[data-brief-toggle-room]").forEach((button) => button.addEventListener("click", () => {
+        const roomId = button.dataset.briefToggleRoom;
+        editBrief((items) => items.map((line) => {
+          const rooms = (line.rooms || []).filter((rid) => rid !== roomId);
+          if (line.id === id && button.getAttribute("aria-pressed") !== "true") rooms.push(roomId);
+          return Array.isArray(line.rooms) || line.id === id ? { ...line, rooms } : line;
+        }), "picking a room for the brief");
+      }));
+      cardEl.querySelector("[data-brief-remove]")?.addEventListener("click", () => {
+        const name = lines.find((line) => line.id === id)?.name || "the line";
+        briefUi.open = null;
+        editBrief((items) => items.filter((line) => line.id !== id).map((line) => ({
+          ...line,
+          nextTo: (line.nextTo || []).filter((other) => other !== id),
+          doorTo: (line.doorTo || []).filter((other) => other !== id),
+        })), `removing ${name} from the brief`);
+      });
+    });
+  }
+
+  /** Look up the monthly temperatures and wall sun for the Warmth check, once per place. */
+  function maybeFetchMonthly(force = false) {
+    const place = designPlace(house);
+    if (!place || warmthUi.busy) return;
+    const stored = house.solar?.climate?.monthly;
+    const key = `${place.lat.toFixed(2)},${place.lon.toFixed(2)}`;
+    if (!force && stored && Math.abs(stored.lat - place.lat) < 0.05 && Math.abs(stored.lon - place.lon) < 0.05) return;
+    if (!force && warmthUi.triedFor === key) return;
+    warmthUi.triedFor = key;
+    warmthUi.busy = true;
+    warmthUi.note = "";
+    const endYear = new Date().getFullYear() - 1;
+    const startYear = endYear - 4;
+    const base = `https://archive-api.open-meteo.com/v1/archive?latitude=${place.lat}&longitude=${place.lon}&start_date=${startYear}-01-01&end_date=${endYear}-12-31&timezone=auto`;
+    const get = (url) => fetch(url).then((response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    });
+    const sides = Object.entries(GTI_AZIMUTH);
+    Promise.all([
+      get(`${base}&daily=temperature_2m_mean`),
+      ...sides.map(([, azimuth]) => get(`${base}&hourly=global_tilted_irradiance&tilt=90&azimuth=${azimuth}`)),
+    ])
+      .then(([daily, ...hourly]) => {
+        const data = monthlyFromArchive(daily.daily, Object.fromEntries(sides.map(([side], i) => [side, { time: hourly[i].hourly?.time, values: hourly[i].hourly?.global_tilted_irradiance }])));
+        if (data.tempF.some((v) => !Number.isFinite(v)) || Object.values(data.sun).some((list) => list.some((v) => !Number.isFinite(v)))) throw new Error("short");
+        const next = cloneHouse(house);
+        next.solar = {
+          ...(next.solar || {}),
+          climate: {
+            ...(next.solar?.climate || {}),
+            monthly: {
+              ...data,
+              years: `${startYear}–${endYear}`,
+              lat: place.lat,
+              lon: place.lon,
+              source: "Open-Meteo historical weather (ERA5): daily mean temperature, and hourly global tilted irradiance on vertical walls facing south, east, west, and north",
+              url: "https://open-meteo.com/en/docs/historical-weather-api",
+              checked: new Date().toISOString().slice(0, 10),
+            },
+          },
+        };
+        commit(next, house, "looking up the monthly sun and temperatures");
+      })
+      .catch(() => {
+        warmthUi.note = "Couldn't reach the weather data. Try again in a moment.";
+      })
+      .finally(() => {
+        warmthUi.busy = false;
+        optionsKey = "";
+        publish();
+      });
+  }
+
+  function editEnergy(patch, note) {
+    const next = cloneHouse(house);
+    next.energy = { ...(next.energy || {}), ...patch };
+    for (const [key, value] of Object.entries(patch)) if (value === null) delete next.energy[key];
+    commit(next, house, note);
+    publish();
+  }
+
+  /**
+   * The Warmth tool: the monthly balance of heat lost, sun in, and people and
+   * cooking, room by room, with the settings it rests on.
+   */
+  function paintWarmthOptions(box) {
+    maybeFetchMonthly();
+    const report = comfortReport(house);
+    const s = report.settings;
+    const e = house.energy || {};
+    const missing = report.missing || [];
+    const kwh = (n) => `${Math.round(n).toLocaleString()} kWh`;
+    const pct = (n) => `${Math.round(n * 100)}%`;
+    const monthsText = (list) => {
+      if (!list.length) return "none";
+      // Runs of months read as Jun–Sep.
+      const idx = list.map((m) => MONTHS.indexOf(m));
+      const parts = [];
+      let start = idx[0];
+      for (let i = 1; i <= idx.length; i += 1) {
+        if (idx[i] === idx[i - 1] + 1) continue;
+        const end = idx[i - 1];
+        parts.push(start === end ? MONTHS[start] : `${MONTHS[start]}–${MONTHS[end]}`);
+        start = idx[i];
+      }
+      return parts.join(", ");
+    };
+    const settingsHtml = `<section class="solar-sec">
+      <p class="opt-label">Window glass</p>
+      <div class="chip-row">${GLASS.map((g) => `<button type="button" class="chip" data-glass="${g.id}" aria-pressed="${s.glass?.id === g.id}" title="${escapeAttr(g.detail)}">${escapeHtml(g.label)} <span class="fine">U ${g.u} · sun ${g.shgc}</span></button>`).join("")}</div>
+      ${s.glass ? `<p class="fine">${escapeHtml(s.glass.detail)}: loses ${s.glass.u} Btu an hour per sq ft per °F and lets in ${Math.round(s.glass.shgc * 100)}% of the sun that hits it.</p>` : `<p class="fine">Pick the glass to see the numbers. Glass decides most of the answer: it loses the most heat per sq ft and lets in all the sun.</p>`}
+      <div class="brief-row">
+        <label>Keep it at <input type="text" inputmode="decimal" id="warmth-indoor" value="${escapeAttr(s.indoorF)}" style="width:4em"> °F</label>
+        <label>Airtight to <input type="text" inputmode="decimal" id="warmth-ach" value="${escapeAttr(s.ach50)}" style="width:4em"> air changes at 50 Pa</label>
+      </div>
+      <p class="fine">${Number.isFinite(Number(e.ach50)) ? "" : "4.0 is the most Washington's energy code allows; a passive house tests at 0.6. "}That leaks about ${report.settings.ach50 / 20 < 0.1 ? (report.settings.ach50 / 20).toFixed(2) : (report.settings.ach50 / 20).toFixed(1)} air changes an hour on a normal day (÷ 20).</p>
+      <p class="opt-label">Fresh air</p>
+      <div class="seg">
+        <button type="button" class="chip" data-vent="hrv" aria-pressed="${s.ventilation === "hrv"}">Heat-recovery ventilator</button>
+        <button type="button" class="chip" data-vent="exhaust" aria-pressed="${s.ventilation === "exhaust"}">Exhaust fan only</button>
+      </div>
+      <div class="brief-row">
+        <label>Roof R-<input type="text" inputmode="decimal" id="warmth-ceiling" value="${escapeAttr(s.ceilingR)}" style="width:3.5em"></label>
+        <label>Floor R-<input type="text" inputmode="decimal" id="warmth-floor" value="${escapeAttr(s.floorR)}" style="width:3.5em"></label>
+      </div>
+      <p class="fine">Until you type them, the roof and floor use Washington's code values (R-60 and R-30). Walls use their wall type.</p>
+    </section>`;
+    let body = "";
+    if (missing.includes("place")) body = `<section class="solar-sec"><p class="fine">Set where the house is first: open the Solar tool and pick the lot or a place.</p></section>`;
+    else if (missing.includes("climate")) {
+      body = `<section class="solar-sec"><p class="fine">${warmthUi.busy ? "Looking up five years of monthly sun and temperatures…" : escapeHtml(warmthUi.note || "No monthly weather yet.")} ${warmthUi.busy ? "" : `<button type="button" class="btn-quiet" id="warmth-fetch">Look it up</button>`}</p></section>`;
+    } else if (report.rooms) {
+      const h = report.house;
+      const maxBar = Math.max(...h.months.map((m) => m.loss), 1);
+      const bars = h.months.map((m) => {
+        const pctOf = (v) => `${Math.max(0, (v / maxBar) * 100).toFixed(1)}%`;
+        return `<div class="warmth-month" title="${escapeAttr(`${m.label}: outside ${m.outF} °F. Heat lost ${kwh(m.loss / 3412.14)}; sun used ${kwh(m.sunUsed / 3412.14)}; people and cooking ${kwh(m.internalUsed / 3412.14)}; still needed ${kwh(m.need / 3412.14)}${m.warm ? "; more free heat than it loses (runs warm)" : ""}`)}">
+          <div class="warmth-bar">
+            <span class="w-need" style="height:${pctOf(m.need)}"></span><span class="w-people" style="height:${pctOf(m.internalUsed)}"></span><span class="w-sun" style="height:${pctOf(m.sunUsed)}"></span>
+          </div>
+          <span class="warmth-label${m.warm ? " is-warm" : ""}">${m.label[0]}</span>
+        </div>`;
+      }).join("");
+      const rooms = [...report.rooms].sort((a, b) => b.needPerSqFt - a.needPerSqFt);
+      const selected = selection?.type === "room" ? selection.id : null;
+      const focus = report.rooms.find((room) => room.id === selected);
+      const row = (room) => `<tr data-warmth-room="${escapeAttr(room.id)}" class="${room.id === selected ? "is-on" : ""}">
+        <td>${escapeHtml(room.name)}</td>
+        <td>${pct(room.sunShare)}</td>
+        <td>${Math.round(room.needKwh).toLocaleString()}</td>
+        <td>${room.needPerSqFt.toFixed(1)}</td>
+        <td>${escapeHtml(monthsText(room.warmMonths))}</td>
+      </tr>`;
+      const partNames = { walls: "Walls", glass: "Glass", ceiling: "Roof", floor: "Floor", air: "Air leaks", ventilation: "Fresh air" };
+      body = `<section class="solar-sec">
+        <p class="opt-label">The house in a year</p>
+        <p class="fine">At ${s.indoorF} °F it loses ${kwh(h.lossKwh)} of heat. The sun through the windows covers ${pct(h.sunShare)} of that, people, lights, and cooking ${pct(h.internalShare)}, and ${kwh(h.needKwh)} is left for the stove or heater (${h.perM2.toFixed(0)} kWh per m² of floor; a passive house needs at most 15, which here would be ${kwh(h.passiveLimitKwh)}).</p>
+        <div class="warmth-chart" aria-label="Heat by month">${bars}</div>
+        <p class="fine warmth-key"><span class="w-sun"></span> sun used <span class="w-people"></span> people and cooking <span class="w-need"></span> still needed · bar height = heat lost; <span class="is-warm">underlined</span> months get more free heat than the house loses, so it runs warm unless windows open or glass is shaded.</p>
+        <p class="fine">Five years of weather, ${escapeHtml(house.solar.climate.monthly.years || "")}: coldest month ${Math.min(...house.solar.climate.monthly.tempF).toFixed(0)} °F on average. Holds heat for about ${Math.round(h.tauHours)} hours (the house's time constant).</p>
+      </section>
+      ${focus ? `<section class="solar-sec">
+        <p class="opt-label">${escapeHtml(focus.name)}</p>
+        <p class="fine">${Math.round(focus.area)} sq ft, ${focus.glassArea ? `${Math.round(focus.glassArea)} sq ft of outside glass (${pct(focus.glassShare)} of the floor)` : "no outside glass"}, ${focus.mass} for storing heat (${focus.mass === "heavy" ? "earthen, stone, or tile floor and earth or brick walls" : focus.mass === "medium" ? "a heavy floor or earth or brick walls" : "wood floor, no earth or brick walls"}). Sun covers ${pct(focus.sunShare)} of its heat; ${kwh(focus.needKwh)} a year still needed. Runs warm: ${escapeHtml(monthsText(focus.warmMonths))}.</p>
+        <p class="fine">Where its heat goes, per °F: ${Object.entries(focus.parts).filter(([, v]) => v > 0.05).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${partNames[k]} ${v.toFixed(1)}`).join(", ")} Btu an hour.</p>
+      </section>` : ""}
+      <section class="solar-sec">
+        <p class="opt-label">Rooms, most heat needed per sq ft first</p>
+        <table class="warmth-table">
+          <thead><tr><th>Room</th><th>Sun</th><th>kWh</th><th>per sq ft</th><th>Runs warm</th></tr></thead>
+          <tbody>${rooms.map(row).join("")}</tbody>
+        </table>
+        <p class="fine">Sun = share of the room's yearly heat loss the sun covers. Click a row or a room on the plan for more.</p>
+        ${report.unknownWalls.length ? `<p class="fine brief-short">No R-value yet for ${report.unknownWalls.map((w) => `${escapeHtml(w.name)} (${Math.round(w.area)} sq ft)`).join(", ")}: those walls aren't counted, so the loss reads low.</p>` : ""}
+        ${report.skipped.length ? `<p class="fine">Greenhouses aren't checked yet: ${report.skipped.map(escapeHtml).join(", ")}.</p>` : ""}
+      </section>
+      <section class="solar-sec">
+        <details class="improve-note"><summary>How it works, and what it leaves out</summary>
+          <p>Each month: heat lost = (walls ÷ R + glass × U + roof ÷ R + floor ÷ R + air leaks + fresh air) × (${s.indoorF} °F − the month's average outside) × hours. Sun in = glass × its sun gain × 0.9 × the share of the glass in noon sun under its eave or awning × the sun on a wall facing that way. People, lights, and cooking: the energy code's ${Math.round(17900 + 23.8 * report.floor + 4104 * report.bedrooms).toLocaleString()} Btu a day for ${Math.round(report.floor).toLocaleString()} sq ft and ${report.bedrooms} bedroom${report.bedrooms === 1 ? "" : "s"}, shared by floor area. Fresh air: ${Math.round(report.ventCfm)} cfm${s.ventilation === "hrv" ? " with 75% of its heat recovered" : ", none recovered"}. Only part of the free heat helps: heavy rooms that hold heat longer use more of it (ISO 13790's monthly method).</p>
+          <p>Left out: rooms are taken one at a time as if their doors were shut; the floor counts as losing to outside air, though the ground is warmer, so floor loss reads high; eave and awning shade is from noon on the 15th of each month; skylights, the clerestory band, and greenhouse glass aren't counted yet; walls between the compass points get sun in proportion between the two nearest; solid doors count as wall.</p>
+          <ul class="improve-src">${sourceList(COMFORT_SOURCES, Object.keys(COMFORT_SOURCES))}</ul>
+        </details>
+      </section>`;
+    }
+    box.innerHTML = `<div class="solar-panel improve-panel warmth-panel">
+      <section class="solar-sec">
+        <p class="opt-label">Warmth: sun and heat, month by month</p>
+        <p class="fine">How much of each room's heat the sun covers, which months it runs warm, and the heat still needed. The monthly balance Keith Sharp designs his houses with.</p>
+      </section>
+      ${settingsHtml}
+      ${body}
+    </div>`;
+    box.querySelectorAll("[data-glass]").forEach((button) => button.addEventListener("click", () => {
+      const glass = GLASS.find((g) => g.id === button.dataset.glass);
+      editEnergy({ glass: glass.id }, `choosing ${glass.label.toLowerCase()} glass`);
+    }));
+    box.querySelectorAll("[data-vent]").forEach((button) => button.addEventListener("click", () => editEnergy({ ventilation: button.dataset.vent }, "choosing the fresh air")));
+    typedNumber(box.querySelector("#warmth-indoor"), (value) => editEnergy({ indoorF: value }, "setting the indoor temperature"), { min: 40 });
+    typedNumber(box.querySelector("#warmth-ach"), (value) => editEnergy({ ach50: value }, "setting the airtightness"), { min: 0.05 });
+    typedNumber(box.querySelector("#warmth-ceiling"), (value) => editEnergy({ ceilingR: value }, "setting the roof insulation"), { min: 1 });
+    typedNumber(box.querySelector("#warmth-floor"), (value) => editEnergy({ floorR: value }, "setting the floor insulation"), { min: 1 });
+    box.querySelector("#warmth-fetch")?.addEventListener("click", () => maybeFetchMonthly(true));
+    box.querySelectorAll("[data-warmth-room]").forEach((rowEl) => rowEl.addEventListener("click", () => {
+      choose({ type: "room", id: rowEl.dataset.warmthRoom });
+      publish();
+    }));
   }
 
   /** The Solar tool panel: place, climate, the section, roof, windows, and checks. */
