@@ -109,7 +109,7 @@ assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 
 house.furniture = house.furniture.filter((f) => f.id !== "furn-1");
 syncFurnishings(house);
 assert.equal(house.plumbing.fixtures.filter((f) => f.kind === "toilet").length, 1, "deleting the toilet deletes its point");
-assert.equal(FURNISHINGS.length, 34);
+assert.equal(FURNISHINGS.length, 68);
 // Curtains snap to the nearest window, on the side the pointer is, sized from it.
 {
   const c = decorateHouse(structuredClone(sample));
@@ -173,12 +173,15 @@ const { furnishingModel } = await import("../src/render/furnish3d.js");
 for (const spec of FURNISHINGS.filter((item) => !item.window)) {
   const model = furnishingModel({ id: "m", kind: spec.kind, x: 0, y: 0, rotation: 0, width: spec.w / 12, depth: spec.d / 12 });
   const box = new THREE.Box3().setFromObject(model);
-  assert.ok(Math.abs(box.min.y) < 0.01, `${spec.kind} sits on the floor`);
-  assert.ok(Math.abs(box.max.y - spec.h / 12) < 0.35, `${spec.kind} is ${spec.h} in tall (${(box.max.y * 12).toFixed(1)})`);
+  // Overhead pieces (wall cabinets, the hood, a microwave on the counter) start at their height.
+  const elev = (spec.elev || 0) / 12;
+  assert.ok(Math.abs(box.min.y - elev) < 0.01, `${spec.kind} sits ${spec.elev ? `${spec.elev} in up` : "on the floor"} (${(box.min.y * 12).toFixed(1)})`);
+  assert.ok(Math.abs(box.max.y - elev - spec.h / 12) < 0.35, `${spec.kind} is ${spec.h} in tall (${(box.max.y * 12).toFixed(1)})`);
   const w = box.max.x - box.min.x;
   const d = box.max.z - box.min.z;
-  assert.ok(w <= spec.w / 12 + 0.05 && w >= 0.85 * spec.w / 12, `${spec.kind} width ${w}`);
-  assert.ok(d <= spec.d / 12 + 0.1 && d >= 0.85 * spec.d / 12, `${spec.kind} depth ${d}`);
+  // Handles and door fronts may stand out up to about 2 in.
+  assert.ok(w <= spec.w / 12 + 0.05 && w >= 0.85 * spec.w / 12, `${spec.kind} width ${(w * 12).toFixed(1)} vs ${spec.w}`);
+  assert.ok(d <= spec.d / 12 + 0.15 && d >= 0.85 * spec.d / 12, `${spec.kind} depth ${(d * 12).toFixed(1)} vs ${spec.d}`);
   // The back is against the wall side (plan −y is Three.js +Z).
   assert.ok(Math.abs(box.max.z - spec.d / 24) < 0.06, `${spec.kind} back edge`);
 }

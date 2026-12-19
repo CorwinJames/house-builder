@@ -25,7 +25,8 @@ import { skylightFootprint } from "../build/skylights.js";
 import { foldingPanels } from "../build/catalog.js";
 import { awningPieces } from "../build/awnings.js";
 import { platformRect, roofFootprints, roofLines } from "../build/roofShape.js";
-import { DINING_LENGTHS, curtainFabric, diningChairs, isFurnishing } from "../build/furnish.js";
+import { furnishing, isFurnishing } from "../build/furnish.js";
+import { drawFurnishingSymbol } from "./furnishSymbols.js";
 import { imageCorners } from "../build/images.js";
 import { clerestoryBox, clerestoryGeometry } from "../build/clerestory.js";
 import { greenhouseTilt } from "../build/greenhouse.js";
@@ -1049,181 +1050,15 @@ export function createPlanView(canvas, initialHouse) {
     ctx.translate(at.x, at.y);
     ctx.rotate((-(item.rotation || 0) * Math.PI) / 180);
     ctx.scale(k, -k);
-    ctx.lineWidth = 1.2 / k;
-    ctx.lineJoin = "round";
     if (ghost) ctx.globalAlpha = 0.6;
-    const fills = { bathtub: "#FBFBF8", toilet: "#FBFBF8", "bath-sink": "#F4EEE4", "kitchen-sink": "#F3E2B8", shower: "#DDEFF5", stove: "#E6E8EA", dishwasher: "#E6E8EA", fridge: "#EEF1F3", washer: "#F2F4F6", dryer: "#F2F4F6", wardrobe: "#C9A27C" };
-    const ink = "#3F342C";
-    const box = (x0, y0, x1, y1, fill) => {
-      ctx.beginPath();
-      ctx.rect(x0, y0, x1 - x0, y1 - y0);
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-      }
-      ctx.strokeStyle = ink;
-      ctx.stroke();
-    };
-    const oval = (cx, cy, rx, ry, fill) => {
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, Math.max(0.01, rx), Math.max(0.01, ry), 0, 0, Math.PI * 2);
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-      }
-      ctx.strokeStyle = ink;
-      ctx.stroke();
-    };
-    const line = (x0, y0, x1, y1) => {
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.strokeStyle = ink;
-      ctx.stroke();
-    };
-    const x0 = -W / 2;
-    const x1 = W / 2;
-    const y0 = -D / 2;
-    const y1 = D / 2;
-    const kind = item.kind;
-    if (kind === "toilet") {
-      const tank = Math.min(0.75, D * 0.28);
-      box(x0, y0, x1, y0 + tank, fills.toilet);
-      oval(0, (y0 + tank + y1) / 2, W * 0.4, (y1 - y0 - tank) / 2, fills.toilet);
-      oval(0, (y0 + tank + y1) / 2 + 0.05, W * 0.26, (y1 - y0 - tank) / 2 * 0.62, "#DCE7EC");
-    } else if (kind === "bath-sink") {
-      box(x0, y0, x1, y1, fills["bath-sink"]);
-      oval(0, 0.05, W * 0.3, D * 0.28, "#DCE7EC");
-    } else if (kind === "kitchen-sink") {
-      box(x0, y0, x1, y1, fills["kitchen-sink"]);
-      box(x0 + 0.25, y0 + 0.3, -0.06, y1 - 0.3, "#DCE7EC");
-      box(0.06, y0 + 0.3, x1 - 0.25, y1 - 0.3, "#DCE7EC");
-    } else if (kind === "curtain") {
-      // A wavy band of fabric along the window, in the fabric's colour.
-      ctx.fillStyle = curtainFabric(item.curtain?.fabric).color;
-      ctx.strokeStyle = "#7A6A55";
-      ctx.beginPath();
-      const waves = Math.max(4, Math.round(W / 0.5));
-      ctx.moveTo(x0, 0);
-      for (let i = 0; i <= waves * 2; i += 1) ctx.lineTo(x0 + (W * i) / (waves * 2), i % 2 ? D / 2 : -D / 2);
-      ctx.lineTo(x1, 0);
-      ctx.stroke();
-      ctx.fillRect(x0, -D / 4, W, D / 2);
-      ctx.strokeRect(x0, -D / 4, W, D / 2);
-    } else if (kind === "bathtub") {
-      // Rim, the basin, and the drain at the tap end.
-      box(x0, y0, x1, y1, fills.bathtub);
-      oval(0.15, 0.04, W * 0.4, D * 0.33, "#DCE7EC");
-      oval(-W * 0.36, 0.04, 0.09, 0.09, "#9AA7AE");
-    } else if (kind === "shower") {
-      box(x0, y0, x1, y1, fills.shower);
-      line(x0, y0, x1, y1);
-      line(x0, y1, x1, y0);
-      oval(0, 0, 0.18, 0.18, "#FFFFFF");
-    } else if (kind === "stove") {
-      box(x0, y0, x1, y1, fills.stove);
-      for (const [bx, by] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) oval(bx * W * 0.24, by * D * 0.22, Math.min(W, D) * 0.17, Math.min(W, D) * 0.17, "#3B3B3B");
-    } else if (kind === "dishwasher") {
-      box(x0, y0, x1, y1, fills.dishwasher);
-      line(x0 + 0.15, y1 - 0.25, x1 - 0.15, y1 - 0.25);
-    } else if (kind === "fridge") {
-      box(x0, y0, x1, y1, fills.fridge);
-      line(0, y1 - 0.4, 0, y1);
-      line(x0, y1 - 0.12, x1, y1 - 0.12);
-    } else if (kind === "washer" || kind === "dryer") {
-      box(x0, y0, x1, y1, fills[kind]);
-      oval(0, 0.1, Math.min(W, D) * 0.33, Math.min(W, D) * 0.33, kind === "washer" ? "#CFE3EC" : "#E8E2D6");
-    } else if (kind === "desk") {
-      box(x0, y0, x1, y1, "#D8B98F");
-      box(x1 - Math.min(1.4, W * 0.3), y0 + 0.08, x1 - 0.08, y1 - 0.08, null);
-      line(x1 - Math.min(1.4, W * 0.3), 0, x1 - 0.08, 0);
-    } else if (kind === "chair") {
-      // Seat, back toward the rear (local −y), and the arms.
-      const r = Math.min(W, D) / 2;
-      oval(0, 0, r * 0.95, r * 0.95, null);
-      ctx.setLineDash([0.15, 0.12]);
-      oval(0, 0, r * 0.95, r * 0.95, null);
-      ctx.setLineDash([]);
-      box(-W * 0.32, -D * 0.3, W * 0.32, D * 0.32, "#B58F6A");
-      box(-W * 0.34, -D * 0.42, W * 0.34, -D * 0.26, "#8E6A4A");
-      box(-W * 0.4, -D * 0.24, -W * 0.33, D * 0.2, "#8E6A4A");
-      box(W * 0.33, -D * 0.24, W * 0.4, D * 0.2, "#8E6A4A");
-    } else if (kind === "sauna" || kind === "sauna-small" || kind === "sauna-family") {
-      // Cedar walls, benches along the back, the stove by the door (front right) with its chimney.
-      const wallT = Math.min(0.33, W * 0.08);
-      box(x0, y0, x1, y1, "#D9B38C");
-      box(x0 + wallT, y0 + wallT, x1 - wallT, y1 - wallT, "#EDD5B5");
-      const bench = Math.min(1.75, (D - 2 * wallT) * 0.45);
-      box(x0 + wallT, y0 + wallT, x1 - wallT, y0 + wallT + bench, "#C9965F");
-      if (kind === "sauna-family") box(x0 + wallT, y0 + wallT + bench, x1 - wallT, y0 + wallT + bench + 1.25, "#D5A877");
-      const stove = Math.min(1.5, W * 0.3);
-      box(x1 - wallT - stove, y1 - wallT - stove, x1 - wallT, y1 - wallT, "#55504A");
-      oval(x1 - wallT - stove / 2, y1 - wallT - stove / 2, stove * 0.22, stove * 0.22, "#2E2A26");
-      // Door gap on the front, left of the stove.
-      ctx.fillStyle = "#EDD5B5";
-      ctx.fillRect(x0 + wallT + 0.3, y1 - wallT - 0.01, Math.min(2, W * 0.4), wallT + 0.02);
-    } else if (kind.startsWith("bed-")) {
-      // Head at the back (local −y): pillows, then a folded-back blanket.
-      box(x0, y0, x1, y1, "#F7F3EC");
-      const pillows = W >= 4 ? 2 : 1;
-      const pw = (W - 0.4 - (pillows - 1) * 0.2) / pillows;
-      for (let i = 0; i < pillows; i += 1) box(x0 + 0.2 + i * (pw + 0.2), y0 + 0.2, x0 + 0.2 + i * (pw + 0.2) + pw, y0 + 1.25, "#FFFFFF");
-      box(x0, y0 + 1.9, x1, y1, "#DCCAB2");
-      line(x0, y0 + 2.4, x1, y0 + 2.4);
-    } else if (kind.startsWith("sofa-")) {
-      // Back along the wall (local −y), arms at each end, one cushion per seat.
-      const seats = Number(kind.slice(5)) || 3;
-      box(x0, y0, x1, y1, "#B9A68E");
-      box(x0, y0, x1, y0 + 0.6, "#9E8B73");
-      box(x0, y0, x0 + 0.5, y1, "#9E8B73");
-      box(x1 - 0.5, y0, x1, y1, "#9E8B73");
-      const cw = (W - 1) / seats;
-      for (let i = 0; i < seats; i += 1) box(x0 + 0.5 + i * cw, y0 + 0.6, x0 + 0.5 + (i + 1) * cw, y1, "#C9B89F");
-    } else if (kind.startsWith("dining-")) {
-      // The table in the middle, its chairs around it facing in.
-      const seats = Number(kind.slice(7)) || 6;
-      const L = (DINING_LENGTHS[seats] || 72) / 12;
-      const T = 40 / 12;
-      box(-L / 2, -T / 2, L / 2, T / 2, "#C79A6B");
-      for (const chair of diningChairs(seats)) {
-        ctx.save();
-        ctx.translate(chair.x, chair.y);
-        ctx.rotate((chair.facing * Math.PI) / 180);
-        box(-0.75, -0.8, 0.75, 0.7, "#E2C9A6");
-        box(-0.8, -0.8, -0.6, 0.8, "#8E6A4A");
-        ctx.restore();
-      }
-    } else if (kind === "lamp") {
-      // Seen from above: the shade, the bulb, and the base under it.
-      const r = Math.min(W, D) / 2;
-      oval(0, 0, r, r, "#F6E7B8");
-      oval(0, 0, r * 0.62, r * 0.62, null);
-      oval(0, 0, r * 0.18, r * 0.18, "#E8B93C");
-    } else if (kind === "cool-cupboard") {
-      // Mesh shelves along the back and one end, the flue, and the low vent.
-      const wallT = 0.25;
-      box(x0, y0, x1, y1, "#CFE0E6");
-      box(x0 + wallT, y0 + wallT, x1 - wallT, y1 - wallT, "#EEF5F7");
-      const shelf = Math.min(1.25, (D - 2 * wallT) * 0.4);
-      box(x0 + wallT, y0 + wallT, x1 - wallT, y0 + wallT + shelf, null);
-      ctx.setLineDash([0.12, 0.1]);
-      for (let x = x0 + wallT + 0.5; x < x1 - wallT; x += 0.5) line(x, y0 + wallT, x, y0 + wallT + shelf);
-      ctx.setLineDash([]);
-      oval(x1 - wallT - 0.6, y1 - wallT - 0.6, 0.5, 0.5, "#9FB8C2");
-      line(x0 + wallT + 0.3, y0 + 0.08, x0 + wallT + 1.6, y0 + 0.08);
-      line(x0 + wallT + 0.3, y0 + 0.16, x0 + wallT + 1.6, y0 + 0.16);
-    } else if (kind === "wardrobe") {
-      box(x0, y0, x1, y1, fills.wardrobe);
-      line(0, y0, 0, y1);
-      line(x0, y1 - 0.1, x1, y1 - 0.1);
-    } else {
-      box(x0, y0, x1, y1, "#E7DDD0");
-    }
+    drawFurnishingSymbol(ctx, item, k);
     if (ghost) {
+      ctx.globalAlpha = 1;
       ctx.setLineDash([0.3, 0.2]);
       ctx.lineWidth = 2 / k;
       ctx.strokeStyle = "#1F6F8B";
-      ctx.strokeRect(x0 - 0.05, y0 - 0.05, W + 0.1, D + 0.1);
+      ctx.strokeRect(-W / 2 - 0.05, -D / 2 - 0.05, W + 0.1, D + 0.1);
+      ctx.setLineDash([]);
     }
     ctx.restore();
   }
@@ -1301,7 +1136,10 @@ export function createPlanView(canvas, initialHouse) {
   function drawAnnotations() {
     ctx.save();
     ctx.lineJoin = "round";
-    for (const item of house.furniture || []) {
+    // Rugs first, so the furniture stands on them; overhead cabinets and hoods last.
+    const layer = (item) => (furnishing(item.kind)?.rug ? 0 : furnishing(item.kind)?.elev ? 2 : 1);
+    const pieces = [...(house.furniture || [])].sort((a, b) => layer(a) - layer(b));
+    for (const item of pieces) {
       if (!markVisible(item.roomId)) continue;
       if (item.kind === "person") {
         drawPersonTop(item);

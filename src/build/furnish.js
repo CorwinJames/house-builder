@@ -35,6 +35,33 @@ const SIZES = {
   beds: { name: "Homes & Gardens: mattress size chart (twin 38×75, twin XL 38×80, full 54×75, queen 60×80, king 76×80, California king 72×84 in.)", url: "https://www.homesandgardens.com/interior-design/bedrooms/mattress-size-chart" },
   calQueen: { name: "Sleep Doctor: mattress sizes (California queen usually 60×84 in.)", url: "https://www.thesleepdoctor.com/mattress-sizes/" },
   cabinets: { name: "Epic Home Ideas: base cabinets 24 in. deep, 34½–36 in. tall", url: "https://www.epichomeideas.com/?p=6203" },
+  cabinetSizes: { name: "Angi: standard kitchen cabinet sizes (base 34½ in. tall, 24 in. deep; wall 30–42 in. tall, 12 in. deep; tall 84–96 in., 24 in. wide most common)", url: "https://angi.com/articles/standard-kitchen-cabinet-height.htm" },
+  wallCabinetHeight: { name: "Homedit: wall cabinets hang 18 in. above the counter, 54 in. from the floor", url: "https://www.homedit.com/rustic-kitchen-cabinets" },
+  island: { name: "Angi: kitchen island size (most people prefer about 3 × 6.5 ft)", url: "https://www.angi.com/articles/kitchen-island-size.htm" },
+  islandHeight: { name: "Bob Vila: the standard kitchen island is 36 in. tall", url: "https://www.bobvila.com/articles/kitchen-island-size/" },
+  hood: { name: "Whirlpool: canopy hoods 30–36 in. wide, 24–26 in. deep, about 28 in. tall, 20–30 in. above the cooktop", url: "https://www.whirlpool.com/blog/kitchen/range-hood-dimensions.html" },
+  microwave: { name: "KitchenAid: countertop microwaves 21–25 in. wide, 16–20 in. deep, 12–15 in. tall", url: "https://www.kitchenaid.com/pinch-of-help/major-appliances/microwave-dimensions.html" },
+  cookstove: { name: "Woodstoves.net: Pioneer Baker's Choice wood cookstove, 36 in. wide, 28 in. deep (30½ with handles), 53½ in. tall, cooktop at 32 in.", url: "https://woodstoves.net/pioneer-stoves/bakers-choice-cookstove.htm" },
+  itemfitsRef: { name: "ItemFits: standard furniture dimensions (coffee table 48 × 24 × 18, TV stand 60 × 18 × 24, bookcase 36 × 12 × 72, nightstand 24 × 18 × 26, dresser 60 × 18 × 34, sideboard 60 × 18 × 34, filing cabinet 15 × 22 × 28 in.)", url: "https://itemfits.com/reference/furniture-dimensions" },
+  armchair: { name: "Castlery: standard armchairs 26–40 in. wide and deep, seat 16–19 in. high", url: "https://www3.castlery.com/us/blog/guide-to-choose-perfect-armchair" },
+  rugs: { name: "HOM Furniture: living room rugs come down to 5 × 8, 8 × 10, or 9 × 12 ft", url: "https://www.homfurniture.com/blog/area-alert-5b" },
+  tv: { name: "Best Buy: a 65 in. TV is about 56.7 in. wide and 32 in. tall", url: "https://blog.bestbuy.ca/tv-audio/tv-home-theatre-tv-audio/how-wide-is-a-65-inch-tv" },
+  woodStove: { name: "True Value: US Stove Ashley wood stove, 22.5 in. wide, 21.5 in. deep, 29.8 in. tall", url: "https://www.truevalue.com/product/463993/us-stove-ashley-hearth-products-1-200-sq-ft-wood-stove-463993/" },
+  bench: { name: "Home Depot: Welwick solid oak entry bench, 48 in. wide, 16 in. deep, 18 in. tall", url: "https://homedepot.com/p/Welwick-Designs-Rustic-Oak-Solid-Wood-Entry-Bench-with-Angled-Shoe-Storage-Shelf-18-in-H-x-48-in-W-x-16-in-D-HD9213/320505893" },
+  piano: { name: "Yamaha P22 upright piano: 59½ in. wide, 24 in. deep, 45¾ in. tall", url: "https://ca.yamaha.com/en/musical-instruments/pianos/products/upright-pianos/p22-2020/specs.html" },
+  crib: { name: "CPSC: a full-size crib is 28 in. × 52⅜ in. inside", url: "https://www.cpsc.gov/FAQ/Full-Size-Baby-Cribs" },
+  cribHeight: { name: "Wayfair: cribs are about 35–45 in. tall", url: "https://www.wayfair.ca/sca/ideas-and-advice/guides/sizing-your-nursery-furniture-dimensions-fit-guide-T24080" },
+  bunk: { name: "ItemFits: a twin-over-twin bunk bed is about 42 × 78 × 65 in.", url: "https://itemfits.com/dimensions/furniture/bunk_bed_bedroom" },
+  doubleVanity: { name: "Angi: double vanities 48–72 in. wide, 21 in. deep standard, 30–36 in. tall", url: "https://angi.com/articles/common-vanity-sizes.htm" },
+  freestandingTub: { name: "Kingston Brass: the most common freestanding tub is 60 × 32 × 24 in.", url: "https://kingstonbrass.com/blogs/blog/standard-bathtub-dimension-types-guide" },
+  laundrySink: { name: "True Value: Mustee Utilatub 19F laundry tub, 20 in. wide, 24 in. front to back", url: "https://www.truevalue.com/product/436460/mustee-utilatub-18-gallon-20-in-w-x-24-in-l-thermoplastic-laundry-tub-436460/" },
+  laundrySinkHeight: { name: "Ferguson: Mustee Utilatub floor-mount laundry tray, 34 in. tall", url: "https://m.ferguson.com/product/el-mustee-sons-utilatub-34-x-40-x-24-in-single-floor-mounting-laundry-tray-m19f/_/R-2183" },
+  plant: { name: "Pottery Barn: potted fiddle leaf fig, 5 ft: 31 in. wide, 26 in. deep, 65 in. tall", url: "https://www.potterybarn.com/products/faux-floor-standing-fiddle-leaf-tree-su-2013/pip-print.html" },
+  patioTable: { name: "Joss & Main: Vienna teak outdoor dining table for six, 72 × 39 in., 29 in. tall", url: "https://www.jossandmain.com/outdoor/pdp/joss-main-vienna-outdoor-dining-table-xsw10099.html" },
+  hammock: { name: "Target: double hammock with a 15 ft stand (stand 180 × 48 × 48 in.)", url: "https://www.target.com/p/-/-/A-75519763" },
+  firewood: { name: "Home Depot: Pleasant Hearth 4 ft log rack, 49 × 14 × 48 in.", url: "https://homedepot.ca/product/pleasant-hearth-4-ft-log-rack/1001602564" },
+  bike: { name: "Guardian Bikes: an adult large bike is 70 × 25 × 44 in.", url: "https://help.guardianbikes.com/en-US/what-are-the-measurements-and-geometry-of-the-bike-itself-(length-height-width)-523734" },
+  raisedBed: { name: "Lowe's: cedar raised garden bed, 48 × 96 in., 14 in. tall (Gardenary recommends 4 × 8 ft)", url: "https://www.lowes.com/pd/-/5019486703" },
 };
 
 const inch = (n) => n / 12;
@@ -123,6 +150,44 @@ export const FURNISHINGS = [
     note: `${w} × ${d} in. mattress${kind === "bed-cal-queen" ? " (a queen's width, a California king's length)" : ""}. The head goes to the nearest wall.`,
   })),
   { kind: "wardrobe", group: "Bedroom", name: "Wardrobe", icon: "🚪", w: 42, d: 24, h: 72, link: null, source: "itemfits", note: "Armoire or wardrobe 36–48 in. wide, 20–24 in. deep, 60–72 in. tall." },
+  // Kitchen
+  { kind: "base-cabinet", group: "Kitchen", name: "Base cabinet and counter (3 ft)", icon: "🗄", w: 36, d: 24, h: 36, link: null, source: "cabinetSizes", note: "36 in. wide, 24 in. deep, 34½ in. tall plus a 1½ in. counter. Type a width on its card for a longer run." },
+  { kind: "counter-run", group: "Kitchen", name: "Counter run (6 ft)", icon: "🗄", w: 72, d: 24, h: 36, link: null, source: "cabinetSizes", note: "Base cabinets 24 in. deep under a 36 in. counter, 6 ft long. Type a width on its card to fit the wall." },
+  { kind: "wall-cabinet", group: "Kitchen", name: "Wall cabinet (3 ft)", icon: "🗄", w: 36, d: 12, h: 30, elev: 54, link: null, source: "cabinetSizes", note: "36 in. wide, 12 in. deep, 30 in. tall, hung 54 in. off the floor (18 in. above the counter). Drawn dashed in the plan because it's overhead." },
+  { kind: "pantry", group: "Kitchen", name: "Pantry cabinet", icon: "🗄", w: 24, d: 24, h: 84, link: null, source: "cabinetSizes", note: "Tall cabinet 24 in. wide, 24 in. deep, 84 in. tall." },
+  { kind: "island", group: "Kitchen", name: "Kitchen island", icon: "🔲", w: 78, d: 36, h: 36, link: null, free: true, source: "island", note: "About 3 × 6½ ft, 36 in. tall. It stands where you put it; leave 42 in. or more around it to walk and work." },
+  { kind: "range-hood", group: "Kitchen", name: "Range hood", icon: "🌬", w: 30, d: 24, h: 28, elev: 60, link: null, source: "hood", note: "Canopy hood 30 in. wide, 24 in. deep, about 28 in. tall, its bottom 24 in. above a 36 in. cooktop. Drawn dashed because it's overhead. Put it on the wall over the stove." },
+  { kind: "microwave", group: "Kitchen", name: "Microwave (on the counter)", icon: "📦", w: 22, d: 18, h: 13, elev: 36, link: null, source: "microwave", note: "Countertop microwave 22 in. wide, 18 in. deep, 13 in. tall, sitting on a 36 in. counter." },
+  { kind: "cookstove", group: "Kitchen", name: "Wood cookstove", icon: "🔥", w: 36, d: 31, h: 54, link: null, source: "cookstove", note: "Pioneer Baker's Choice: 36 in. wide, 30½ in. deep with handles, 53½ in. tall with its warming shelf, cooktop at 32 in., oven beside the firebox. It needs its own chimney and the clearances in its listing; the app doesn't check them." },
+  // Living and dining
+  { kind: "armchair", group: "Living", name: "Armchair", icon: "💺", w: 33, d: 33, h: 34, link: null, free: true, source: "armchair", note: "33 × 33 in., the middle of the usual 26–40 in. It stands where you put it; R turns it." },
+  { kind: "coffee-table", group: "Living", name: "Coffee table", icon: "▭", w: 48, d: 24, h: 18, link: null, free: true, source: "itemfitsRef", note: "48 × 24 in., 18 in. tall. Stands where you put it." },
+  { kind: "side-table", group: "Living", name: "Side table", icon: "▫", w: 22, d: 22, h: 24, link: null, free: true, source: "itemfits", note: "22 × 22 in., 24 in. tall (end tables are 18–24 in. across, 22–26 in. tall)." },
+  { kind: "rug-5x8", group: "Living", name: "Rug, 5 × 8 ft", icon: "🟫", w: 96, d: 60, h: 0.5, link: null, free: true, rug: true, source: "rugs", note: "5 × 8 ft. Drawn under the furniture." },
+  { kind: "rug-8x10", group: "Living", name: "Rug, 8 × 10 ft", icon: "🟫", w: 120, d: 96, h: 0.5, link: null, free: true, rug: true, source: "rugs", note: "8 × 10 ft. Drawn under the furniture." },
+  { kind: "rug-9x12", group: "Living", name: "Rug, 9 × 12 ft", icon: "🟫", w: 144, d: 108, h: 0.5, link: null, free: true, rug: true, source: "rugs", note: "9 × 12 ft. Drawn under the furniture." },
+  { kind: "bookcase", group: "Living", name: "Bookcase", icon: "📚", w: 36, d: 12, h: 72, link: null, source: "itemfitsRef", note: "36 in. wide, 12 in. deep, 72 in. tall. Sits against a wall." },
+  { kind: "tv-stand", group: "Living", name: "TV on a stand (65 in.)", icon: "📺", w: 60, d: 18, h: 56, link: null, source: "itemfitsRef", note: "Stand 60 × 18 in., 24 in. tall, with a 65 in. TV on it (56.7 in. wide, 32 in. tall; Best Buy)." },
+  { kind: "wood-stove", group: "Living", name: "Wood stove", icon: "🔥", w: 22.5, d: 21.5, h: 30, link: null, free: true, source: "woodStove", note: "US Stove Ashley: 22½ in. wide, 21½ in. deep, 30 in. tall, with its pipe up through the ceiling. It stands where you put it; it needs a non-combustible hearth and the clearances in its listing, which the app doesn't check." },
+  { kind: "bench", group: "Living", name: "Bench", icon: "▬", w: 48, d: 16, h: 18, link: null, free: true, source: "bench", note: "Solid wood bench 48 in. wide, 16 in. deep, 18 in. tall. Stands where you put it." },
+  { kind: "piano", group: "Living", name: "Upright piano", icon: "🎹", w: 59.5, d: 24, h: 46, link: null, source: "piano", note: "Yamaha P22: 59½ in. wide, 24 in. deep, 45¾ in. tall. Leave about 2 ft in front for the bench." },
+  { kind: "sideboard", group: "Dining", name: "Sideboard", icon: "🗄", w: 60, d: 18, h: 34, link: null, source: "itemfitsRef", note: "60 in. wide, 18 in. deep, 34 in. tall." },
+  // Bedroom, office, bath, laundry
+  { kind: "nightstand", group: "Bedroom", name: "Nightstand", icon: "▫", w: 24, d: 18, h: 26, link: null, source: "itemfitsRef", note: "24 × 18 in., 26 in. tall." },
+  { kind: "dresser", group: "Bedroom", name: "Dresser", icon: "🗄", w: 60, d: 18, h: 34, link: null, source: "itemfitsRef", note: "6-drawer dresser 60 in. wide, 18 in. deep, 34 in. tall." },
+  { kind: "crib", group: "Bedroom", name: "Crib", icon: "🧸", w: 55.5, d: 31, h: 40, link: null, source: "crib", note: "A full-size crib is 28 × 52⅜ in. inside (CPSC); the rails are drawn 1½ in. each, which is assumed. About 40 in. tall (cribs are 35–45 in.)." },
+  { kind: "bunk-bed", group: "Bedroom", name: "Bunk bed (twin over twin)", icon: "🛏", w: 42, d: 78, h: 65, link: null, source: "bunk", note: "42 in. wide, 78 in. long, 65 in. tall. The head goes to the nearest wall." },
+  { kind: "filing-cabinet", group: "Office", name: "Filing cabinet", icon: "🗄", w: 15, d: 22, h: 28, link: null, source: "itemfitsRef", note: "2-drawer, 15 in. wide, 22 in. deep, 28 in. tall." },
+  { kind: "double-vanity", group: "Bath", name: "Double vanity", icon: "🚰", w: 72, d: 22, h: 34.5, link: { system: "plumbing", kind: "lavatory" }, source: "doubleVanity", note: "72 in. wide, 22 in. deep, 34½ in. tall, two basins. It's one plumbing point; add a second lavatory with the Water tool if the drains need it." },
+  { kind: "freestanding-tub", group: "Bath", name: "Freestanding tub", icon: "🛁", w: 60, d: 32, h: 24, link: { system: "plumbing", kind: "tub" }, source: "freestandingTub", note: "60 × 32 in., 24 in. tall: the most common freestanding size. Its long side goes toward the nearest wall, where its drain and filler are." },
+  { kind: "laundry-sink", group: "Laundry", name: "Laundry sink", icon: "🚰", w: 20, d: 24, h: 34, link: { system: "plumbing", kind: "laundry-sink" }, source: "laundrySink", note: "Utility tub 20 in. wide, 24 in. front to back, 34 in. tall." },
+  // Outdoor and garden
+  { kind: "plant", group: "Outdoor and plants", name: "Potted plant (5 ft)", icon: "🪴", w: 31, d: 26, h: 65, link: null, free: true, source: "plant", note: "A 5 ft fiddle leaf fig: 31 × 26 in. across the leaves, 65 in. tall." },
+  { kind: "patio-dining", group: "Outdoor and plants", name: "Outdoor table for 6", icon: "🌳", w: 108, d: 75, h: 34, link: null, free: true, seats: 6, table: { length: 72, width: 39 }, source: "patioTable", note: "Teak table 72 × 39 in. with six chairs (two each side, one at each end). The size shown includes the chairs." },
+  { kind: "hammock", group: "Outdoor and plants", name: "Hammock on a stand", icon: "🏝", w: 180, d: 48, h: 48, link: null, free: true, source: "hammock", note: "Double hammock on a 15 ft stand: 180 × 48 in., 48 in. tall." },
+  { kind: "firewood-rack", group: "Outdoor and plants", name: "Firewood rack (4 ft)", icon: "🪵", w: 49, d: 14, h: 48, link: null, source: "firewood", note: "Steel log rack 49 × 14 in., 48 in. tall, about a quarter cord." },
+  { kind: "bike", group: "Outdoor and plants", name: "Bicycle", icon: "🚲", w: 70, d: 25, h: 44, link: null, free: true, source: "bike", note: "Adult bike 70 in. long, 25 in. across the handlebars, 44 in. tall." },
+  { kind: "raised-bed", group: "Outdoor and plants", name: "Raised garden bed (4 × 8 ft)", icon: "🥬", w: 96, d: 48, h: 14, link: null, free: true, source: "raisedBed", note: "Cedar bed 4 × 8 ft, 14 in. tall." },
 ];
 
 export const FURNISH_SOURCES = SIZES;
@@ -139,6 +204,12 @@ export function isFurnishing(item) {
 export function furnishingHeight(kind) {
   const spec = furnishing(kind);
   return spec ? inch(spec.h) : null;
+}
+
+/** How far off the floor the piece's bottom is, in feet (wall cabinets, hoods, a microwave on the counter). */
+export function furnishingElevation(kind) {
+  const spec = furnishing(kind);
+  return spec?.elev ? inch(spec.elev) : 0;
 }
 
 /** The nearest wall face within `reach` feet of a point, and which side the point is on. */

@@ -49,6 +49,7 @@ import { openingFits, snapOpeningOffset } from "../build/openings.js";
 import { alignTargets, snapPoint, snapScale } from "../build/alignSnap.js";
 import { REVIEW_SOURCES, applyEdits, reviewHouse } from "../efficiency/review.js";
 import { lookUpLot } from "../site/lookup.js";
+import { drawFurnishingThumb } from "../render/furnishSymbols.js";
 import { BRIEF_SOURCES, SIDES, newLine, roomArea, scoreBrief } from "../brief/brief.js";
 import { COMFORT_SOURCES, GLASS, GTI_AZIMUTH, MONTHS, comfortReport, monthlyFromArchive } from "../efficiency/comfort.js";
 import { FINE_GRID_FT, placePoint, projectOntoWall, snapAngleNear, snapToGrid, snapTranslation } from "../build/snap.js";
@@ -3434,25 +3435,29 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     // Furnishings plus the old Scale tool's pieces, in one list by room.
     const figureGroup = { bed: "Bedroom", sofa: "Living", table: "Living", person: "People and cars", car: "People and cars" };
     const cards = [
-      ...FURNISHINGS.map((item) => ({ key: item.kind, group: item.group, icon: item.icon, name: item.name, size: `${item.w} × ${item.d} in`, note: item.note })),
+      ...FURNISHINGS.map((item) => ({ key: item.kind, group: item.group, icon: item.icon, name: item.name, size: item.rug || item.w >= 96 ? `${formatFeetFine(item.w / 12).construction} × ${formatFeetFine(item.d / 12).construction}` : `${item.w} × ${item.d} in`, note: item.note, spec: item })),
       // Beds, sofas, and dining tables now come in real sizes above; the
       // person and the car stay for judging size.
       ...SCALE_FIGURES.filter((item) => item.kind === "person" || item.kind === "car").map((item) => ({ key: `figure:${item.kind}`, group: figureGroup[item.kind] || "People and cars", icon: item.icon, name: item.name, size: `${formatFeetFine(item.width).construction} × ${formatFeetFine(item.depth).construction}`, note: "To judge size. Stands where you put it and doesn't count in the cost." })),
     ];
-    const order = ["Living", "Dining", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Windows", "Sauna and cool store", "People and cars"];
+    const order = ["Living", "Dining", "Bedroom", "Office", "Kitchen", "Bath", "Laundry", "Windows", "Sauna and cool store", "Outdoor and plants", "People and cars"];
     const groups = [...new Set(cards.map((item) => item.group))].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
     const picked = cards.find((item) => item.key === furnishKind);
     const free = furnishKind?.startsWith("figure:") || furnishing(furnishKind)?.free;
     box.innerHTML = `<div class="solar-panel tpl-panel">
-      <p class="fine">${picked ? `${free ? "Click where it goes" : furnishing(furnishKind)?.window ? "Move near a window and click" : "Move near a wall and click"} to place the ${escapeHtml(picked.name.toLowerCase())}. Shift-click keeps it in hand. Esc puts it back.` : "Pick a piece. Most sit with their back to the nearest wall; a lamp, a chair, and the size-check pieces stand where you put them."}</p>
+      <p class="fine">${picked ? `${free ? "Click where it goes" : furnishing(furnishKind)?.window ? "Move near a window and click" : "Move near a wall and click"} to place the ${escapeHtml(picked.name.toLowerCase())}. Shift-click keeps it in hand. Esc puts it back.` : "Pick a piece. Most sit with their back to the nearest wall; tables, chairs, rugs, lamps, plants, and outdoor pieces stand where you put them."}</p>
       ${groups.map((group) => `<p class="opt-label">${group}</p>
         <div class="tpl-grid">${cards.filter((item) => item.group === group).map((item) => `
           <button type="button" class="tpl-card furn-card" data-furnish="${item.key}" aria-pressed="${item.key === furnishKind}" title="${escapeAttr(item.note)}">
-            <span class="furn-icon" aria-hidden="true">${item.icon}</span><span>${escapeHtml(item.name)}</span><span class="fine">${item.size}</span>
+            ${item.spec ? `<canvas class="furn-thumb" data-thumb="${item.key}" aria-hidden="true"></canvas>` : `<span class="furn-icon" aria-hidden="true">${item.icon}</span>`}<span>${escapeHtml(item.name)}</span><span class="fine">${item.size}</span>
           </button>`).join("")}</div>`).join("")}
-      <p class="fine">Toilet, sinks, shower, dishwasher, and washer are also their plumbing points; stove and dryer are their 240 V outlets. Moving one moves its point.</p>
+      <p class="fine">Toilet, sinks, vanities, shower, tubs, dishwasher, washer, and laundry sink are also their plumbing points; stove and dryer are their 240 V outlets. Moving one moves its point. Wall cabinets and the hood are drawn dashed because they hang overhead.</p>
       <details class="tech"><summary>Sizes from</summary>${Object.values(FURNISH_SOURCES).map((src) => `<p class="fine"><a href="${escapeAttr(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.name)}</a></p>`).join("")}</details>
     </div>`;
+    box.querySelectorAll("canvas[data-thumb]").forEach((canvas) => {
+      const spec = furnishing(canvas.dataset.thumb);
+      if (spec) drawFurnishingThumb(canvas, spec);
+    });
     box.querySelectorAll("[data-furnish]").forEach((button) => {
       button.addEventListener("click", () => {
         furnishKind = button.dataset.furnish === furnishKind ? null : button.dataset.furnish;
