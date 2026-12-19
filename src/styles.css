@@ -1899,3 +1899,6 @@ button.status-chip[aria-expanded="true"]::after { content: " ▴"; }
 .warmth-table td { padding: 3px 4px; border-bottom: 1px solid rgba(42, 36, 27, 0.07); cursor: pointer; }
 .warmth-table tr.is-on td { background: rgba(47, 158, 68, 0.12); }
 .warmth-table tbody tr:hover td { background: rgba(42, 36, 27, 0.05); }
+
+/* Furnish picker: each piece shown as its plan symbol. */
+.furn-thumb { display: block; width: 64px; height: 44px; margin: 0 auto 2px; }
