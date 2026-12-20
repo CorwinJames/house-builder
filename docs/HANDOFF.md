@@ -1,6 +1,6 @@
 # House Builder: handoff brief (for Claude, and back to Grok Bot)
 
-Last updated by Claude: 2026-12-18. Main includes the Brief and Warmth tools. Plan schema is 8.
+Last updated by Claude: 2026-12-19. Main includes the Export pre-flight check (session 1 of the 9-session export plan). Plan schema is 8.
 
 ## The project
 James Corwin and his wife Sophie are planning a small house built from natural materials, with hempcrete preferred. It sits on about 5 acres in Jefferson County, WA. They'll start small and add on later. Sophie does the design. James does the finish work himself: paint, flooring and tile.
@@ -60,6 +60,8 @@ Read the code before you change anything. Don't trust this brief on implementati
 - **Brief tool (from the Finch article):** list the rooms you want with sizes, sun side, neighbours, and doors; the panel scores the drawing against it, says what fails and by how much, and says when the brief can't fit in the floor drawn.
 - **Warmth tool:** month-by-month heat lost vs sun and people/cooking, per room and for the house, after Keith Sharp's monthly balance and ISO 13790. Pick the window glass first (four choices with published values); indoor temperature, airtightness, fresh air, and roof/floor R are typed or picked.
 - **Plan schema 7:** furniture icons, labels, site features, and outdoor and study areas.
+
+- **Export (started 2026-12-19):** the Export tool (⇩) runs the pre-flight check: fixes the app can make (accept each, or all), choices for Sophie and James, items a licensed person must settle, and the code rules not yet re-read for the 2024 codes. The house is drawn to the 2024 codes (they apply on or after May 3, 2027). The full plan, permits in order, and sources are in the Docs artifact "House Builder: export to a permit-ready set — plan" (https://claude.ai/artifact/1nsQHbSf9vaGiwCYwwKdwY). Next: re-read the 19 rules against the 2024 IRC, UPC and WSEC-R with Washington's amendments (still session 1), then session 2, site and permits (needs the parcel number, road type, and nearby water or slopes).
 
 ## Known leftovers and open questions
 - The hempcrete wall check reads Table R402.1.3's R-20+5 as R-25 in total (src/rules/code.js wallInsulation). That reading is an assumption waiting on James.

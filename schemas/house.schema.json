@@ -262,6 +262,14 @@
         "ventilation": { "enum": ["hrv", "exhaust"], "description": "Fresh air with heat recovery, or an exhaust fan only." }
       }
     },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which code edition the drawings follow (the Export tool). Optional; without it the 2024 codes are used.",
+      "properties": {
+        "edition": { "enum": ["2021", "2024"], "description": "2021 codes apply to permits applied for before May 3, 2027; 2024 codes on or after (WSR 26-10-071)." }
+      }
+    },
     "brief": {
       "type": "object",
       "additionalProperties": false,

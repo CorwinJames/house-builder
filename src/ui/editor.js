@@ -66,6 +66,7 @@ import {
   setWallMeasure,
 } from "../build/angle.js";
 import { applyFix, evaluateRules, warningTargets } from "../rules/index.js";
+import { EDITIONS, PREFLIGHT_SOURCES, preflight } from "../export/preflight.js";
 import { isFutureShown, isPhaseVisible } from "../render/visibility.js";
 import { formatArea, formatFeet, formatFeetFine } from "../lib/format.js";
 import { pointAlong, polygonArea, wallLength } from "../lib/geom.js";
@@ -142,6 +143,7 @@ const TOOLS = [
   { id: "improve", label: "Improve", icon: "✦", tip: "Suggested edits to make the house use less energy: see each one, turn it on and off, accept it" },
   { id: "brief", label: "Brief", icon: "☰", tip: "The rooms you want, and how close the drawing is: sizes, sun, neighbours, doors" },
   { id: "warmth", label: "Warmth", icon: "🌡", tip: "Sun and heat month by month: which rooms run cold or warm, and how much the sun heats the house" },
+  { id: "export", label: "Export", icon: "⇩", tip: "Check the house before export: fixes to accept, choices to make, and what a licensed professional must settle" },
   { id: "electrical", label: "Power", icon: "⚡", tip: "Place outlets, lights, and the panel" },
   { id: "plumbing", label: "Water", icon: "💧", tip: "Place sinks, toilets, and the entry" },
   { id: "site", label: "Site", icon: "🌳", tip: "Place the well, tank, and field" },
@@ -189,6 +191,7 @@ const TOOL_HINTS = {
   solar: "Pick a place, then click a window to see its noon sun through the year. The panel suggests eaves, awnings, and roof pitch.",
     improve: "Each suggestion can be shown on the plan and in 3D, hidden again to compare, and accepted. Nothing changes until you accept.",
   brief: "List the rooms you want. Each one is found by name in the drawing and checked: size, sun, which rooms it sits beside, and doors. Click a room on the plan to select it.",
+  export: "Accept each fix the app can make, settle the choices, and see what needs a licensed professional. Click a problem to see it on the plan.",
   warmth: "Pick the window glass. Then each room shows how much of its heat the sun covers, the months it runs warm, and the heat still needed. Click a room or a row to select it.",
   skylight: "Pick a size, then click inside a room. Turn on Sun and shade to see the light it lets in.",
   electrical: "Click a wall to place a device. Other systems fade.",
@@ -475,7 +478,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (!button) return;
     tool = button.dataset.tool;
     if (tool !== "select") document.dispatchEvent(new CustomEvent("prefer-place"));
-    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve" || tool === "brief" || tool === "warmth") optionsOpen = true;
+    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve" || tool === "brief" || tool === "warmth" || tool === "export") optionsOpen = true;
     publish();
     onChange();
     if (tool === "site") {
@@ -1693,7 +1696,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       publish();
       return true;
     }
-    if (tool === "brief" || tool === "warmth") {
+    if (tool === "brief" || tool === "warmth" || tool === "export") {
       const room = world ? roomUnderPoint(world) : null;
       if (room) choose({ type: "room", id: room.id });
       publish();
@@ -4037,6 +4040,13 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       paintImproveOptions(box);
       return;
     }
+    if (tool === "export") {
+      const panelKey = `export|${houseStamp(house)}|${exportUi.showGaps}`;
+      if (panelKey === optionsKey && box.childElementCount) return;
+      optionsKey = panelKey;
+      paintExportOptions(box);
+      return;
+    }
     if (tool === "brief" || tool === "warmth") {
       const sel = selection?.type === "room" ? selection.id : "";
       const panelKey = `${tool}|${houseStamp(house)}|${sel}|${JSON.stringify(tool === "brief" ? briefUi : warmthUi)}`;
@@ -5777,6 +5787,77 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         optionsKey = "";
         publish();
       });
+  }
+
+  // Export tool: the pre-flight check.
+  const exportUi = { showGaps: false };
+
+  function setEdition(id) {
+    const next = cloneHouse(house);
+    next.code = { ...(next.code || {}), edition: id };
+    commit(next, house, `drawing to the ${id} codes`);
+    publish();
+  }
+
+  /** Accept every fix the app can make, one commit, so one Undo puts them back. */
+  function acceptAllFixes() {
+    let next = house;
+    let count = 0;
+    for (const finding of preflight(house).fix) {
+      const again = evaluateRules(next).find((item) => item.id === finding.id);
+      if (!again) continue;
+      const changed = applyFix(next, again);
+      if (changed) { next = changed; count += 1; }
+    }
+    if (!count) return;
+    commit(next, house, `accepting ${count} fix${count === 1 ? "" : "es"}`);
+    announce(`Accepted ${count} fix${count === 1 ? "" : "es"}. Undo puts them back.`);
+    publish();
+  }
+
+  function paintExportOptions(box) {
+    const report = preflight(house);
+    const edition = EDITIONS.find((item) => item.id === report.edition);
+    const row = (finding, action) => `<div class="suggest-row export-row" data-export-show="${escapeAttr(finding.id)}">
+        <button type="button" class="suggest-label" title="${escapeAttr(finding.why || "")}"><span class="sev sev-${escapeAttr(finding.severity)}">${finding.severity === "blocker" ? "Must fix" : "Check"}</span> ${escapeHtml(finding.title)}</button>
+        ${action ? `<button type="button" class="hud-pill" data-fix-finding="${escapeAttr(finding.id)}">${escapeHtml(action)}</button>` : ""}
+      </div>`;
+    const fixHtml = report.fix.length
+      ? `<div class="suggest-head"><strong>The app can fix (${report.fix.length})</strong><button type="button" class="hud-pill pill-primary" data-export-accept-all>Accept all</button></div>
+        ${report.fix.map((finding) => row(finding, finding.fix?.label || "Accept")).join("")}`
+      : `<p class="fine">Nothing left that the app can fix by itself.</p>`;
+    const choiceHtml = report.choice.length
+      ? report.choice.map((finding) => row(finding, finding.fix?.label || "Show me")).join("")
+      : `<p class="fine">No choices waiting.</p>`;
+    const proHtml = report.pro.map((item) => `<details class="export-pro"><summary><strong>${escapeHtml(item.title)}</strong> <span class="fine">· ${escapeHtml(item.who)}</span></summary>
+        <p class="fine">${escapeHtml(item.why)}</p>
+        <p class="fine">Source: <a href="${escapeAttr(item.source.url)}" target="_blank" rel="noopener">${escapeHtml(item.source.label)}</a></p></details>`).join("");
+    const gapsHtml = report.gaps.length
+      ? `<section class="solar-sec"><p class="opt-label">Not yet checked against the 2024 codes (${report.gaps.length})</p>
+        <p class="fine">These checks still read the 2021 text. Each one is being re-read against the 2024 code and Washington's amendments before Export can say the house passes.</p>
+        <button type="button" class="chip" data-export-gaps aria-pressed="${exportUi.showGaps}">${exportUi.showGaps ? "Hide the list" : "Show the list"}</button>
+        ${exportUi.showGaps ? `<ul class="fine">${report.gaps.map((gap) => `<li>${escapeHtml(gap.title)} · ${escapeHtml(gap.citation)}</li>`).join("")}</ul>` : ""}</section>`
+      : "";
+    box.innerHTML = `<div class="solar-panel improve-panel export-panel">
+      <section class="solar-sec">
+        <p class="opt-label">Draw to</p>
+        <div class="seg">${EDITIONS.map((item) => `<button type="button" class="chip" data-edition="${item.id}" aria-pressed="${item.id === report.edition}">${escapeHtml(item.label)}</button>`).join("")}</div>
+        <p class="fine">${escapeHtml(edition.note)} <a href="${escapeAttr(PREFLIGHT_SOURCES.editionDate.url)}" target="_blank" rel="noopener">Source</a></p>
+      </section>
+      <p class="export-status ${report.ready ? "is-ready" : ""}">${report.ready ? "The drawing has no problems left for you or the app. The licensed steps below still apply." : "Not ready to export yet: settle the lists below."}</p>
+      <section class="solar-sec suggest-list">${fixHtml}</section>
+      <section class="solar-sec"><p class="opt-label">Your choice (${report.choice.length})</p><div class="suggest-list">${choiceHtml}</div></section>
+      <section class="solar-sec"><p class="opt-label">Needs a licensed professional (${report.pro.length})</p>${proHtml}</section>
+      ${gapsHtml}
+    </div>`;
+    box.querySelectorAll("[data-edition]").forEach((button) => button.addEventListener("click", () => setEdition(button.dataset.edition)));
+    box.querySelector("[data-export-accept-all]")?.addEventListener("click", acceptAllFixes);
+    box.querySelector("[data-export-gaps]")?.addEventListener("click", () => { exportUi.showGaps = !exportUi.showGaps; optionsKey = ""; publish(); });
+    box.querySelectorAll("[data-export-show] .suggest-label").forEach((button) => button.addEventListener("click", () => {
+      const id = button.closest("[data-export-show]").dataset.exportShow;
+      showFinding(warnings.find((item) => item.id === id));
+    }));
+    bindFindingFixes(box);
   }
 
   function editEnergy(patch, note) {
