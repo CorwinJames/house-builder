@@ -41,6 +41,7 @@ export function citationLine(citation) {
 }
 
 export { applyFix };
+export { DIRECT_FIX_IDS, CODE_RULES } from "./code.js";
 
 function normalize(house, item) {
   const geometry = String(item.code || "").startsWith("geometry");

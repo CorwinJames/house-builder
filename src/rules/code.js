@@ -389,6 +389,9 @@ const FIXES = {
   },
 };
 
+/** Fix ids that change the house directly, so a person can accept them. */
+export const DIRECT_FIX_IDS = Object.freeze(Object.keys(FIXES));
+
 export function applyFix(house, finding) {
   const fix = FIXES[finding?.fix?.id];
   if (!fix) return null;

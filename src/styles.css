@@ -1902,3 +1902,11 @@ button.status-chip[aria-expanded="true"]::after { content: " ▴"; }
 
 /* Furnish picker: each piece shown as its plan symbol. */
 .furn-thumb { display: block; width: 64px; height: 44px; margin: 0 auto 2px; }
+
+/* Export tool: the pre-flight check */
+.export-panel .sev { font-size: 0.72em; padding: 1px 6px; border-radius: 8px; margin-right: 4px; background: rgba(120, 120, 120, 0.15); }
+.export-panel .sev-blocker { background: rgba(196, 62, 46, 0.16); color: #a3352a; }
+.export-status { margin: 6px 0; font-weight: 600; }
+.export-status.is-ready { color: #3d7a46; }
+.export-pro { margin: 4px 0; }
+.export-pro summary { cursor: pointer; }
