@@ -67,6 +67,7 @@ import {
 } from "../build/angle.js";
 import { applyFix, evaluateRules, warningTargets } from "../rules/index.js";
 import { EDITIONS, PREFLIGHT_SOURCES, preflight } from "../export/preflight.js";
+import { FACT_QUESTIONS, STATUSES, frontSetback, openFacts, permitFacts, permitList } from "../permits/permits.js";
 import { isFutureShown, isPhaseVisible } from "../render/visibility.js";
 import { formatArea, formatFeet, formatFeetFine } from "../lib/format.js";
 import { pointAlong, polygonArea, wallLength } from "../lib/geom.js";
@@ -4041,7 +4042,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       return;
     }
     if (tool === "export") {
-      const panelKey = `export|${houseStamp(house)}|${exportUi.showGaps}`;
+      const panelKey = `export|${houseStamp(house)}|${exportUi.showGaps}|${exportUi.view}|${exportUi.open}`;
       if (panelKey === optionsKey && box.childElementCount) return;
       optionsKey = panelKey;
       paintExportOptions(box);
@@ -5790,7 +5791,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
   }
 
   // Export tool: the pre-flight check.
-  const exportUi = { showGaps: false };
+  const exportUi = { showGaps: false, view: "check", open: "" };
 
   function setEdition(id) {
     const next = cloneHouse(house);
@@ -5815,7 +5816,96 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     publish();
   }
 
+  function setPermitFact(id, value) {
+    const next = cloneHouse(house);
+    const facts = { ...permitFacts(next), [id]: value };
+    if (id === "road" && value === "private") delete facts.roadClass;
+    next.permits = { ...(next.permits || {}), facts };
+    // The front setback follows the road (Brochure #30); only a lot that exists gets it.
+    if (next.site && (id === "road" || id === "roadClass")) {
+      const frontFt = frontSetback(facts);
+      const zone = { ...(next.site.zone || {}) };
+      if (frontFt == null) delete zone.frontFt;
+      else zone.frontFt = frontFt;
+      next.site = { ...next.site, zone };
+    }
+    const question = FACT_QUESTIONS.find((item) => item.id === id);
+    commit(next, house, `answering "${question?.question || id}"`);
+    publish();
+  }
+
+  function setPermitStatus(id, patch) {
+    const next = cloneHouse(house);
+    const status = { ...(next.permits?.status || {}) };
+    status[id] = { ...(status[id] || {}), ...patch };
+    if (!status[id].number) delete status[id].number;
+    next.permits = { ...(next.permits || {}), status };
+    commit(next, house, "updating a permit's progress");
+    publish();
+  }
+
+  function paintPermitView(box, viewChips) {
+    const facts = permitFacts(house);
+    const permits = permitList(house);
+    const open = openFacts(house);
+    const questions = FACT_QUESTIONS.filter((item) => !item.showIf || item.showIf(facts)).map((item) => `<div class="permit-q">
+        <p class="opt-label">${escapeHtml(item.question)}</p>
+        <div class="seg">${item.options.map((option) => `<button type="button" class="chip" data-fact="${item.id}" data-value="${option.id}" aria-pressed="${facts[item.id] === option.id}">${escapeHtml(option.label)}</button>`).join("")}</div>
+      </div>`).join("");
+    const front = frontSetback(facts);
+    const rows = permits.map((permit) => {
+      const off = permit.needed === false;
+      const unknown = permit.needed === null;
+      const isOpen = exportUi.open === permit.id;
+      const fee = permit.fee || {};
+      return `<div class="permit-row ${off ? "is-off" : ""}">
+        <button type="button" class="suggest-label permit-head" data-permit-open="${permit.id}" aria-expanded="${isOpen}">
+          <span class="permit-n">${permit.order}</span> ${escapeHtml(permit.title)}
+          <span class="fine">· ${off ? "not needed" : unknown ? "answer the questions above" : escapeHtml(STATUSES.find((item) => item.id === permit.status)?.label || "")}</span>
+        </button>
+        ${isOpen ? `<div class="permit-body">
+          <p class="fine">${escapeHtml(permit.why)}</p>
+          <p class="fine"><strong>Issued by:</strong> ${escapeHtml(permit.agency)}<br><strong>Prepared by:</strong> ${escapeHtml(permit.prepares)}</p>
+          ${off ? "" : `<ol class="permit-steps">${permit.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+          <p class="fine"><strong>Bring:</strong> ${permit.bring.map(escapeHtml).join(" · ")}</p>
+          <p class="fine"><strong>Fee:</strong> ${escapeHtml(fee.text || "")}</p>
+          <div class="seg">${STATUSES.map((item) => `<button type="button" class="chip" data-permit-status="${permit.id}" data-value="${item.id}" aria-pressed="${permit.status === item.id}">${escapeHtml(item.label)}</button>`).join("")}</div>
+          <label class="fine">Permit number <input type="text" class="permit-number" data-permit-number="${permit.id}" value="${escapeAttr(permit.number)}" placeholder="When you have one"></label>`}
+          <p class="fine">Sources: ${permit.sources.map((src) => `<a href="${escapeAttr(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.label)}</a>`).join(" · ")}</p>
+        </div>` : ""}
+      </div>`;
+    }).join("");
+    box.innerHTML = `<div class="solar-panel improve-panel export-panel">
+      ${viewChips}
+      <section class="solar-sec"><p class="opt-label">About the site${open.length ? ` (${open.length} to answer)` : ""}</p>${questions}
+        ${front != null ? `<p class="fine">Front setback from the road: ${front} ft${house.site ? " (applied to the lot)" : ""}.</p>` : ""}</section>
+      <section class="solar-sec"><p class="opt-label">Permits, in the order the county asks for them</p>${rows}</section>
+    </div>`;
+    box.querySelectorAll("[data-export-view]").forEach((button) => button.addEventListener("click", () => { exportUi.view = button.dataset.exportView; optionsKey = ""; publish(); }));
+    box.querySelectorAll("[data-fact]").forEach((button) => button.addEventListener("click", () => setPermitFact(button.dataset.fact, button.dataset.value)));
+    box.querySelectorAll("[data-permit-open]").forEach((button) => button.addEventListener("click", () => {
+      exportUi.open = exportUi.open === button.dataset.permitOpen ? "" : button.dataset.permitOpen;
+      optionsKey = "";
+      publish();
+    }));
+    box.querySelectorAll("[data-permit-status]").forEach((button) => button.addEventListener("click", () => setPermitStatus(button.dataset.permitStatus, { status: button.dataset.value })));
+    box.querySelectorAll("[data-permit-number]").forEach((input) => {
+      const save = () => {
+        const id = input.dataset.permitNumber;
+        const value = input.value.trim();
+        if (value !== (house.permits?.status?.[id]?.number || "")) setPermitStatus(id, { number: value });
+      };
+      input.addEventListener("change", save);
+      input.addEventListener("keydown", (event) => { if (event.key === "Enter") input.blur(); event.stopPropagation(); });
+    });
+  }
+
   function paintExportOptions(box) {
+    const viewChips = `<div class="seg export-views">${[["check", "Check"], ["permits", "Permits"]].map(([id, label]) => `<button type="button" class="chip" data-export-view="${id}" aria-pressed="${exportUi.view === id}">${label}</button>`).join("")}</div>`;
+    if (exportUi.view === "permits") {
+      paintPermitView(box, viewChips);
+      return;
+    }
     const report = preflight(house);
     const edition = EDITIONS.find((item) => item.id === report.edition);
     const row = (finding, action) => `<div class="suggest-row export-row" data-export-show="${escapeAttr(finding.id)}">
@@ -5839,6 +5929,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         ${exportUi.showGaps ? `<ul class="fine">${report.gaps.map((gap) => `<li>${escapeHtml(gap.title)} · ${escapeHtml(gap.citation)}</li>`).join("")}</ul>` : ""}</section>`
       : "";
     box.innerHTML = `<div class="solar-panel improve-panel export-panel">
+      ${viewChips}
       <section class="solar-sec">
         <p class="opt-label">Draw to</p>
         <div class="seg">${EDITIONS.map((item) => `<button type="button" class="chip" data-edition="${item.id}" aria-pressed="${item.id === report.edition}">${escapeHtml(item.label)}</button>`).join("")}</div>
@@ -5851,6 +5942,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       <section class="solar-sec"><p class="opt-label">Needs a licensed professional (${report.pro.length})</p>${proHtml}</section>
       ${gapsHtml}
     </div>`;
+    box.querySelectorAll("[data-export-view]").forEach((button) => button.addEventListener("click", () => { exportUi.view = button.dataset.exportView; optionsKey = ""; publish(); }));
     box.querySelectorAll("[data-edition]").forEach((button) => button.addEventListener("click", () => setEdition(button.dataset.edition)));
     box.querySelector("[data-export-accept-all]")?.addEventListener("click", acceptAllFixes);
     box.querySelector("[data-export-gaps]")?.addEventListener("click", () => { exportUi.showGaps = !exportUi.showGaps; optionsKey = ""; publish(); });
