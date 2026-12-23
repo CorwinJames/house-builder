@@ -67,6 +67,7 @@ function shell(extra = {}) {
     electrical: extra.electrical || { devices: [], panel: null },
     plumbing: extra.plumbing || { fixtures: [] },
     energy: extra.energy,
+    ...(extra.code ? { code: extra.code } : {}),
   };
 }
 
@@ -75,21 +76,35 @@ function ids(house, id, injected) {
 }
 
 rule("irc.room-area", () => {
-  const small = shell({ rooms: [rect("office", "Office", 0, 0, 6, 6)] });
+  const y2021 = { edition: "2021" };
+  const small = shell({ code: y2021, rooms: [rect("office", "Office", 0, 0, 6, 6)] });
   assert.equal(ids(small, "irc.room-area").length, 1);
-  const kitchen = shell({ rooms: [rect("kitchen", "Kitchen", 0, 0, 6, 6)] });
+  const kitchen = shell({ code: y2021, rooms: [rect("kitchen", "Kitchen", 0, 0, 6, 6)] });
   assert.equal(ids(kitchen, "irc.room-area").length, 0);
-  const ok = shell({ rooms: [rect("living", "Living", 0, 0, 10, 10)] });
+  const ok = shell({ code: y2021, rooms: [rect("living", "Living", 0, 0, 10, 10)] });
   assert.equal(ids(ok, "irc.room-area").length, 0);
+  // 2024 (Washington R312.1): one habitable room of 120 sq ft, 7 ft each way; small rooms are fine.
+  const smallAndBig = shell({ rooms: [rect("office", "Office", 0, 0, 6, 6), rect("living", "Living", 10, 0, 12, 10)] });
+  assert.equal(ids(smallAndBig, "irc.room-area").length, 0);
+  const allSmall = shell({ rooms: [rect("office", "Office", 0, 0, 6, 6), rect("den", "Den", 10, 0, 10, 10)] });
+  const hit = ids(allSmall, "irc.room-area");
+  assert.equal(hit.length, 1);
+  assert.equal(hit[0].citation.code, "2024 IRC");
+  assert.equal(hit[0].citation.section, "R312.1");
+  const longThin = shell({ rooms: [rect("gallery", "Gallery", 0, 0, 6, 24)] });
+  assert.equal(ids(longThin, "irc.room-area").length, 1, "120 sq ft but only 6 ft across");
 });
 
 rule("irc.room-dimension", () => {
-  const narrow = shell({ rooms: [rect("office", "Office", 0, 0, 6, 12)] });
+  const y2021 = { edition: "2021" };
+  const narrow = shell({ code: y2021, rooms: [rect("office", "Office", 0, 0, 6, 12)] });
   assert.equal(ids(narrow, "irc.room-dimension").length, 1);
-  const kitchen = shell({ rooms: [rect("kitchen", "Kitchen", 0, 0, 6, 12)] });
+  const kitchen = shell({ code: y2021, rooms: [rect("kitchen", "Kitchen", 0, 0, 6, 12)] });
   assert.equal(ids(kitchen, "irc.room-dimension").length, 0);
-  const ok = shell({ rooms: [rect("living", "Living", 0, 0, 10, 12)] });
+  const ok = shell({ code: y2021, rooms: [rect("living", "Living", 0, 0, 10, 12)] });
   assert.equal(ids(ok, "irc.room-dimension").length, 0);
+  // 2024: Washington did not adopt R312.2.
+  assert.equal(ids(shell({ rooms: [rect("office", "Office", 0, 0, 6, 12)] }), "irc.room-dimension").length, 0);
 });
 
 rule("irc.ceiling-height", () => {
@@ -402,7 +417,9 @@ rule("upc.slope", () => {
   });
   const hit = ids(flat, "upc.slope")[0];
   assert.ok(hit);
-  assert.equal(hit.citation.confirmSection, true);
+  assert.equal(hit.citation.code, "2024 UPC");
+  assert.equal(hit.citation.confirmSection, false);
+  assert.equal(ids({ ...flat, code: { edition: "2021" } }, "upc.slope")[0].citation.confirmSection, true);
   const ok = shell({
     walls: [wall("w", 0, 0, 0, 8)],
     plumbing: {

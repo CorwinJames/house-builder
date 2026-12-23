@@ -1,4 +1,4 @@
-import { CODE_RULES, DIRECT_FIX_IDS, evaluateRules } from "../rules/index.js";
+import { CODE_RULES, DIRECT_FIX_IDS, codeEdition, evaluateRules, ruleFor } from "../rules/index.js";
 
 /**
  * The check that runs before Export. It sorts every open problem into three groups:
@@ -43,8 +43,7 @@ export const PREFLIGHT_SOURCES = {
 };
 
 export function editionOf(house) {
-  const id = house?.code?.edition;
-  return EDITIONS.some((item) => item.id === id) ? id : "2024";
+  return codeEdition(house);
 }
 
 const DIRECT = new Set(DIRECT_FIX_IDS);
@@ -101,8 +100,16 @@ function proItems(house) {
 export function editionGaps(edition, rules = CODE_RULES) {
   if (edition !== "2024") return [];
   return rules
+    .map((rule) => ruleFor(rule, edition))
     .filter((rule) => /^2021 /.test(rule.citation?.code || "") && !rule.citation?.checked2024)
-    .map((rule) => ({ id: rule.id, title: rule.title, citation: `${rule.citation.code} ${rule.citation.section}` }));
+    .map((rule) => ({
+      id: rule.id,
+      title: rule.title,
+      severity: rule.severity,
+      // A check written as the app's own advice, with no code section behind it in either edition.
+      advice: rule.citation.section === "confirm section",
+      citation: `${rule.citation.code} ${rule.citation.section}`,
+    }));
 }
 
 export function preflight(house) {
@@ -122,6 +129,7 @@ export function preflight(house) {
     choice,
     pro,
     gaps,
-    ready: !fix.length && !choice.some((item) => item.severity === "blocker") && !gaps.length,
+    // A rule still reading 2021 text holds up export, unless it is the app's own advice with no code section.
+    ready: !fix.length && !choice.some((item) => item.severity === "blocker") && !gaps.some((gap) => !gap.advice),
   };
 }

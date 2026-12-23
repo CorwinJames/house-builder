@@ -1123,6 +1123,124 @@ export const CODE_RULES = [
   },
 ];
 
+/*
+ * The 2024 editions. Washington's 2024 codes take effect May 3, 2027. The state
+ * amendments below are read from the proposed rules (CR-102): WSR 26-10-071 for
+ * the IRC (WAC 51-51), the CR-102 of July 1, 2026 for the UPC (WAC 51-56), and
+ * WSR 26-14-101 for the WSEC-R (WAC 51-11R). The final rules (CR-103) had not
+ * been published when this was read, so each citation says "proposed".
+ * The 2024 IRC renumbered Chapter 3 (smoke alarms R310, CO alarms R311, room
+ * areas R312, ceiling height R313, means of egress R318, escape openings R319);
+ * the ICC's significant-changes summary lists no technical change for room
+ * areas, ceiling height, CO alarms or escape openings. Checked 2026-12-23.
+ */
+const CHECKED_2024 = "2026-12-23";
+const WSR_IRC = "https://lawfilesext.leg.wa.gov/law/wsr/2026/10/26-10-071.htm";
+const WSR_WSEC = "https://lawfilesext.leg.wa.gov/law/wsr/2026/14/26-14-101.htm";
+const ICC_CHANGES = "https://www.iccsafe.org/wp-content/uploads/Session-1-and-31-2024-IRC-Significant-Changes.pdf";
+const UPC_2024_402 = "https://eofficial.org/uniform-codes-spotlight-nov-13-2025/";
+const UPC_2024_SUMMARY = "https://sbcc.wa.gov/sites/default/files/2025-04/UPC%20Significant%20Code%20Changes%20with%20Draft_6.pdf";
+
+const IRC24 = {
+  code: "2024 IRC",
+  adoption: "WAC 51-51 adopts the 2024 IRC (proposed rule WSR 26-10-071; final rule not yet published), effective May 3, 2027",
+  adoptionUrl: WSR_IRC,
+  confirmSection: false,
+  checked: CHECKED_2024,
+  checked2024: true,
+};
+const UPC24 = {
+  code: "2024 UPC",
+  adoption: "WAC 51-56 adopts the 2024 UPC (proposed rule of July 1, 2026; final rule not yet published), effective May 3, 2027",
+  adoptionUrl: "https://sbcc.wa.gov/2024-code-adoption-cycle",
+  confirmSection: false,
+  checked: CHECKED_2024,
+  checked2024: true,
+};
+const WSEC24 = {
+  code: "2024 WSEC-R",
+  adoption: "WAC 51-11R (proposed rule WSR 26-14-101; final rule not yet published), effective May 3, 2027",
+  adoptionUrl: WSR_WSEC,
+  confirmSection: false,
+  checked: CHECKED_2024,
+  checked2024: true,
+};
+
+function roomArea2024(house) {
+  const rooms = roomsOf(house).filter((room) => habitable(room));
+  if (!rooms.length) return [];
+  const big = rooms.some((room) => {
+    const box = spans(room);
+    return polygonArea(room.polygon || []) + 1e-6 >= 120 && Math.min(box.width, box.depth) + 1e-6 >= 7;
+  });
+  if (big) return [];
+  const largest = rooms.reduce((best, room) => (polygonArea(room.polygon || []) > polygonArea(best.polygon || []) ? room : best), rooms[0]);
+  return [{
+    id: "room-area-120",
+    title: "No room of 120 sq ft",
+    ...targetRoom(largest),
+  }];
+}
+
+/** What changes for each rule when the house is drawn to the 2024 codes. */
+const RULES_2024 = {
+  "irc.room-area": {
+    title: "No room of 120 sq ft",
+    why: "Washington's 2024 amendment asks every home for at least one habitable room of 120 sq ft that is at least 7 ft in every direction. It replaces the 2021 rule that every habitable room be 70 sq ft.",
+    citation: cite(IRC24, "R312.1", WSR_IRC),
+    check: roomArea2024,
+  },
+  "irc.room-dimension": {
+    why: "Washington did not adopt 2024 R312.2, so other rooms have no 7 ft minimum. The 7 ft applies to the 120 sq ft room, which the room-size check covers.",
+    citation: cite(IRC24, "R312.2 (not adopted)", WSR_IRC),
+    check: () => [],
+  },
+  "irc.ceiling-height": { citation: cite(IRC24, "R313.1", ICC_CHANGES) },
+  "irc.egress-window": {
+    why: "Every sleeping room needs an emergency escape opening. The 2024 IRC moved this from R310 to R319 with no change to the opening sizes.",
+    citation: cite(IRC24, "R319.1 and R319.2", WSR_IRC),
+  },
+  "irc.egress-door": { citation: cite(IRC24, "R318.2", WSR_IRC) },
+  "irc.hallway": { citation: cite(IRC24, "R318.6", ICC_CHANGES, { confirmSection: true }) },
+  "irc.stair": { citation: cite(IRC24, "R318.7.1", ICC_CHANGES, { confirmSection: true }) },
+  "irc.smoke": { citation: cite(IRC24, "R310.3", WSR_IRC) },
+  "irc.co": {
+    why: "Washington's 2024 amendment asks every new home for a carbon monoxide alarm outside each separate sleeping area, and on each level.",
+    citation: cite(IRC24, "R311.2.1 and R311.3", WSR_IRC),
+  },
+  "irc.garage-heat": {
+    why: "Washington's 2024 amendment asks for a heat detector or heat alarm in a new attached garage. Homes without commercial power are excepted.",
+    citation: cite(IRC24, "R310.2.1", WSR_IRC),
+  },
+  "irc.bath-exhaust": {
+    why: "Bathrooms and toilet rooms need local exhaust: 50 cfm when switched, or 20 cfm running all the time (Table M1505.5.1).",
+    citation: cite(IRC24, "M1505.5.1", WSR_IRC),
+  },
+  "upc.toilet-clearance": { citation: cite(UPC24, "402.5", UPC_2024_402) },
+  "upc.trap-arm": { citation: cite(UPC24, "Table 1002.2", UPC_2024_SUMMARY, { confirmSection: true }) },
+  "upc.slope": { citation: cite(UPC24, "708.1", UPC_2024_SUMMARY) },
+  "upc.vent": { citation: cite(UPC24, "Chapter 9", UPC_2024_SUMMARY, { confirmSection: true }) },
+  "wsec.wall-insulation": {
+    why: "The 2024 table gives four wood-frame wall options: R-30 cavity, R-20+5, R-13+10, or R-20 continuous. This app still compares hempcrete with R-25 in all, which is an assumption. Jefferson County is Marine 4.",
+    citation: cite(WSEC24, "Table R402.1.3", WSR_WSEC),
+  },
+  "wsec.ceiling-floor": {
+    why: "The 2024 table keeps ceiling R-60 and floor R-30 (or R-19+7.5, or R-20 continuous, for floors).",
+    citation: cite(WSEC24, "Table R402.1.3", WSR_WSEC),
+  },
+};
+
+export function codeEdition(house) {
+  const id = house?.code?.edition;
+  return id === "2021" || id === "2024" ? id : "2024";
+}
+
+/** The rule as it reads for one edition. */
+export function ruleFor(rule, edition) {
+  const change = edition === "2024" ? RULES_2024[rule.id] : null;
+  return change ? { ...rule, ...change } : rule;
+}
+
 function UPC_ADOPT_PLACEHOLDER() {
   return UPC.adoptionUrl;
 }
@@ -1150,7 +1268,8 @@ export function codeWarnings(house, injected = null) {
     ? injected.plumbing
     : buildPlumbing(house);
   const ctx = { electrical, plumbing };
-  return CODE_RULES.flatMap((rule) => (rule.check(house, ctx) || []).map((hit) => finish(rule, hit)));
+  const edition = codeEdition(house);
+  return CODE_RULES.map((rule) => ruleFor(rule, edition)).flatMap((rule) => (rule.check(house, ctx) || []).map((hit) => finish(rule, hit)));
 }
 
 export function ruleById(id) {
