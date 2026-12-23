@@ -5833,8 +5833,8 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         <p class="fine">${escapeHtml(item.why)}</p>
         <p class="fine">Source: <a href="${escapeAttr(item.source.url)}" target="_blank" rel="noopener">${escapeHtml(item.source.label)}</a></p></details>`).join("");
     const gapsHtml = report.gaps.length
-      ? `<section class="solar-sec"><p class="opt-label">Not yet checked against the 2024 codes (${report.gaps.length})</p>
-        <p class="fine">These checks still read the 2021 text. Each one is being re-read against the 2024 code and Washington's amendments before Export can say the house passes.</p>
+      ? `<section class="solar-sec"><p class="opt-label">Not matched to a 2024 code section (${report.gaps.length})</p>
+        <p class="fine">${report.gaps.every((gap) => gap.advice) ? "These are the app's own plumbing advice. No code section was found for them in either edition, so they don't hold up export." : "These checks still read the 2021 text. Each one has to be re-read against the 2024 code and Washington's amendments before Export can say the house passes."}</p>
         <button type="button" class="chip" data-export-gaps aria-pressed="${exportUi.showGaps}">${exportUi.showGaps ? "Hide the list" : "Show the list"}</button>
         ${exportUi.showGaps ? `<ul class="fine">${report.gaps.map((gap) => `<li>${escapeHtml(gap.title)} · ${escapeHtml(gap.citation)}</li>`).join("")}</ul>` : ""}</section>`
       : "";
@@ -5843,6 +5843,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         <p class="opt-label">Draw to</p>
         <div class="seg">${EDITIONS.map((item) => `<button type="button" class="chip" data-edition="${item.id}" aria-pressed="${item.id === report.edition}">${escapeHtml(item.label)}</button>`).join("")}</div>
         <p class="fine">${escapeHtml(edition.note)} <a href="${escapeAttr(PREFLIGHT_SOURCES.editionDate.url)}" target="_blank" rel="noopener">Source</a></p>
+        ${report.edition === "2024" ? `<p class="fine">Washington's 2024 changes are read from the proposed rules; the final rules weren't published when they were checked (Dec 23, 2026).</p>` : ""}
       </section>
       <p class="export-status ${report.ready ? "is-ready" : ""}">${report.ready ? "The drawing has no problems left for you or the app. The licensed steps below still apply." : "Not ready to export yet: settle the lists below."}</p>
       <section class="solar-sec suggest-list">${fixHtml}</section>
