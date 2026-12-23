@@ -270,6 +270,38 @@
         "edition": { "enum": ["2021", "2024"], "description": "2021 codes apply to permits applied for before May 3, 2027; 2024 codes on or after (WSR 26-10-071)." }
       }
     },
+    "permits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Site answers and permit progress for the Export tool's permit list (src/permits/permits.js). Optional.",
+      "properties": {
+        "facts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "road": { "enum": ["county", "state", "private"] },
+            "roadClass": { "enum": ["local", "major-collector", "minor-arterial", "principal-arterial"] },
+            "water": { "enum": ["well", "purveyor"] },
+            "sewage": { "enum": ["septic", "sewer"] },
+            "address": { "enum": ["has", "needs"] },
+            "shore": { "enum": ["none", "marine", "lake", "unsure"] },
+            "wetSlope": { "enum": ["no", "yes", "unsure"] },
+            "electrical": { "enum": ["owner", "electrician"] }
+          }
+        },
+        "status": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": { "enum": ["todo", "working", "submitted", "approved"] },
+              "number": { "type": "string", "description": "Permit or application number, typed by the owner." }
+            }
+          }
+        }
+      }
+    },
     "brief": {
       "type": "object",
       "additionalProperties": false,

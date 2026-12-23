@@ -1910,3 +1910,12 @@ button.status-chip[aria-expanded="true"]::after { content: " ▴"; }
 .export-status.is-ready { color: #3d7a46; }
 .export-pro { margin: 4px 0; }
 .export-pro summary { cursor: pointer; }
+.export-views { margin-bottom: 8px; }
+.permit-q { margin-bottom: 6px; }
+.permit-row { border-top: 1px solid rgba(0, 0, 0, 0.08); padding: 4px 0; }
+.permit-row.is-off { opacity: 0.55; }
+.permit-head { text-align: left; width: 100%; }
+.permit-n { display: inline-block; min-width: 1.4em; font-weight: 700; }
+.permit-steps { margin: 4px 0 6px 18px; padding: 0; font-size: 0.86em; }
+.permit-steps li { margin-bottom: 3px; }
+.permit-number { margin-left: 6px; width: 10em; }
