@@ -3,12 +3,13 @@ import { geometryWarnings } from "./geometry.js";
 import { applyFix, codeWarnings } from "./code.js";
 import { siteWarnings } from "./site.js";
 import { skylightWarnings } from "./skylights.js";
+import { foundationWarnings } from "../foundation/foundation.js";
 
 /**
  * One list of warnings. Geometry checks and code rules both return findings.
  * A code finding carries title, why, severity, citation, and an optional fix.
  */
-const rules = [geometryWarnings, codeWarnings, siteWarnings, skylightWarnings];
+const rules = [geometryWarnings, codeWarnings, siteWarnings, skylightWarnings, foundationWarnings];
 
 export function registerRule(rule) {
   rules.push(rule);

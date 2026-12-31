@@ -68,6 +68,7 @@ import {
 import { applyFix, evaluateRules, warningTargets } from "../rules/index.js";
 import { EDITIONS, PREFLIGHT_SOURCES, preflight } from "../export/preflight.js";
 import { FACT_QUESTIONS, STATUSES, frontSetback, openFacts, permitFacts, permitList } from "../permits/permits.js";
+import { FOUNDATION_SOURCES, FOUNDATION_TYPES, SOILS, foundationGuidance, foundationOf, foundationPlan, foundationType, soilFor, tableFooting } from "../foundation/foundation.js";
 import { isFutureShown, isPhaseVisible } from "../render/visibility.js";
 import { formatArea, formatFeet, formatFeetFine } from "../lib/format.js";
 import { pointAlong, polygonArea, wallLength } from "../lib/geom.js";
@@ -144,6 +145,7 @@ const TOOLS = [
   { id: "improve", label: "Improve", icon: "✦", tip: "Suggested edits to make the house use less energy: see each one, turn it on and off, accept it" },
   { id: "brief", label: "Brief", icon: "☰", tip: "The rooms you want, and how close the drawing is: sizes, sun, neighbours, doors" },
   { id: "warmth", label: "Warmth", icon: "🌡", tip: "Sun and heat month by month: which rooms run cold or warm, and how much the sun heats the house" },
+  { id: "foundation", label: "Foundation", icon: "⊔", tip: "Pick and size the foundation: natural and low-concrete types for Port Townsend, checked against the code" },
   { id: "export", label: "Export", icon: "⇩", tip: "Check the house before export: fixes to accept, choices to make, and what a licensed professional must settle" },
   { id: "electrical", label: "Power", icon: "⚡", tip: "Place outlets, lights, and the panel" },
   { id: "plumbing", label: "Water", icon: "💧", tip: "Place sinks, toilets, and the entry" },
@@ -192,6 +194,7 @@ const TOOL_HINTS = {
   solar: "Pick a place, then click a window to see its noon sun through the year. The panel suggests eaves, awnings, and roof pitch.",
     improve: "Each suggestion can be shown on the plan and in 3D, hidden again to compare, and accepted. Nothing changes until you accept.",
   brief: "List the rooms you want. Each one is found by name in the drawing and checked: size, sun, which rooms it sits beside, and doors. Click a room on the plan to select it.",
+  foundation: "Pick a foundation type, then type its sizes. The footing follows every outside wall; red rows are code problems.",
   export: "Accept each fix the app can make, settle the choices, and see what needs a licensed professional. Click a problem to see it on the plan.",
   warmth: "Pick the window glass. Then each room shows how much of its heat the sun covers, the months it runs warm, and the heat still needed. Click a room or a row to select it.",
   skylight: "Pick a size, then click inside a room. Turn on Sun and shade to see the light it lets in.",
@@ -479,7 +482,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
     if (!button) return;
     tool = button.dataset.tool;
     if (tool !== "select") document.dispatchEvent(new CustomEvent("prefer-place"));
-    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve" || tool === "brief" || tool === "warmth" || tool === "export") optionsOpen = true;
+    if (tool === "site" || tool === "electrical" || tool === "plumbing" || tool === "scale" || tool === "skylight" || tool === "solar" || tool === "roof" || tool === "templates" || tool === "column" || tool === "furnish" || tool === "improve" || tool === "brief" || tool === "warmth" || tool === "export" || tool === "foundation") optionsOpen = true;
     publish();
     onChange();
     if (tool === "site") {
@@ -1697,7 +1700,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       publish();
       return true;
     }
-    if (tool === "brief" || tool === "warmth" || tool === "export") {
+    if (tool === "brief" || tool === "warmth" || tool === "export" || tool === "foundation") {
       const room = world ? roomUnderPoint(world) : null;
       if (room) choose({ type: "room", id: room.id });
       publish();
@@ -3330,6 +3333,7 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       guides: guidesOn ? guideBoxes() : [],
       alignGuides: (gesture?.kind === "scale" || gesture?.kind === "endpoint") && gesture.moved ? gesture.alignGuides || [] : [],
       reviewMarks: reviewMarks(),
+      foundation: mode === "build" && tool === "foundation" ? foundationOverlay() : null,
       rect: gesture?.kind === "room" && gesture.end ? {
         x0: gesture.start.x,
         y0: gesture.start.y,
@@ -4039,6 +4043,13 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
       if (improveKey === optionsKey && box.childElementCount) return;
       optionsKey = improveKey;
       paintImproveOptions(box);
+      return;
+    }
+    if (tool === "foundation") {
+      const panelKey = `foundation|${houseStamp(house)}|${foundationUi.open}`;
+      if (panelKey === optionsKey && box.childElementCount) return;
+      optionsKey = panelKey;
+      paintFoundationOptions(box);
       return;
     }
     if (tool === "export") {
@@ -5788,6 +5799,162 @@ export function attachEditor({ plan, model, sample, getViewState, patchViewState
         optionsKey = "";
         publish();
       });
+  }
+
+  // Foundation tool.
+  const foundationUi = { open: "" };
+
+  function foundationOverlay() {
+    const plan = foundationPlan(house);
+    if (!plan) return null;
+    const stepped = new Set(warnings.filter((item) => item.ruleId === "foundation.step").map((item) => item.target?.id));
+    return { runs: plan.runs.map((run) => ({ ...run, stepped: stepped.has(run.wallId) })), floor: plan.type.floor };
+  }
+
+  function setFoundation(patch, note) {
+    const next = cloneHouse(house);
+    if (patch === null) delete next.foundation;
+    else next.foundation = { ...(next.foundation || {}), ...patch };
+    commit(next, house, note);
+    plan.setOverlay(makeOverlay());
+    publish();
+  }
+
+  function pickFoundation(id) {
+    const type = foundationType(id);
+    if (!type) return;
+    const keep = foundationOf(house);
+    // A new type brings its own sizes; soil, stories and drains carry over.
+    setFoundation({ type: id, ...type.defaults, soil: keep?.soil || "unknown", stories: keep?.stories || 1, drains: keep?.drains ?? true }, `choosing ${type.name.toLowerCase()}`);
+    foundationUi.open = id;
+  }
+
+  /** A to-scale section through the outside wall, with its sizes. */
+  function foundationSection(found, type) {
+    const k = 3; // px per inch
+    const w = 300;
+    const grade = Math.max(120, found.aboveGradeIn * k + 95);
+    const footW = found.footingWidthIn * k;
+    const footT = found.footingThickIn * k;
+    const bottom = grade + found.depthIn * k;
+    const above = found.aboveGradeIn * k;
+    const stemW = (type.floor === "slab" ? found.footingWidthIn : found.stemThickIn || 8) * k;
+    const cx = 110;
+    const top = grade - above;
+    const h = Math.max(bottom + 30, 200);
+    const label = (x, y, text, anchor = "start") => `<text x="${x}" y="${y}" font-size="11" text-anchor="${anchor}" fill="currentColor">${escapeHtml(text)}</text>`;
+    const glass = type.id === "slab-glass" ? `<rect x="${cx + footW / 2}" y="${top + 12}" width="${w - cx - footW / 2 - 6}" height="${(found.glassIn || 0) * k}" fill="#cfe3e6" stroke="#7aa"/>${label(cx + footW / 2 + 6, top + 12 + (found.glassIn || 0) * k - 3, `glass gravel ${found.glassIn || 0} in.`)}` : "";
+    const crawl = type.floor === "crawl" ? `<line x1="${cx + stemW / 2}" y1="${top - 8}" x2="${w - 6}" y2="${top - 8}" stroke="#8a6d3b" stroke-width="6"/>${label(cx + stemW / 2 + 8, top - 14, "wood floor")}<line x1="${w - 30}" y1="${top - 5}" x2="${w - 30}" y2="${top - 5 + found.crawlIn * k}" stroke="currentColor" stroke-dasharray="3 3"/>${label(w - 34, top + found.crawlIn * k / 2, `${found.crawlIn} in. crawl`, "end")}<line x1="${cx + stemW / 2}" y1="${top - 5 + found.crawlIn * k}" x2="${w - 6}" y2="${top - 5 + found.crawlIn * k}" stroke="#6b5b45" stroke-dasharray="4 3"/>${label(w - 8, top + 8 + found.crawlIn * k, "crawl ground", "end")}` : "";
+    const stone = type.id === "rubble-trench" ? `<rect x="${cx - footW / 2}" y="${grade + footT}" width="${footW}" height="${Math.max(0, bottom - grade - footT)}" fill="url(#rubble)" stroke="#888"/>` : "";
+    const footY = type.id === "rubble-trench" ? grade : bottom - footT;
+    return `<svg class="found-section" viewBox="0 0 ${w} ${h}" role="img" aria-label="Section through the foundation">
+      <defs><pattern id="rubble" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2.5" fill="#b9b2a5"/><circle cx="8" cy="8" r="2" fill="#a39b8c"/></pattern></defs>
+      <rect x="0" y="${grade}" width="${w}" height="${h - grade}" fill="#e9dfcf"/>
+      <line x1="0" y1="${grade}" x2="${w}" y2="${grade}" stroke="#6b5b45" stroke-width="1.5"/>${label(4, grade - 4, "ground")}
+      ${stone}
+      ${type.floor === "slab" ? "" : `<rect x="${cx - footW / 2}" y="${footY}" width="${footW}" height="${footT}" fill="#bdbab3" stroke="#555"/>`}
+      ${type.floor === "slab" ? "" : `<rect x="${cx - stemW / 2}" y="${top}" width="${stemW}" height="${footY - top}" fill="#cfcac0" stroke="#555"/>`}
+      ${type.id === "stone-stem" ? `<rect x="${cx - stemW / 2 - 12}" y="${top}" width="12" height="${grade - top + 6}" fill="url(#rubble)" stroke="#777"/>` : ""}
+      ${type.floor === "slab" ? `<path d="M${cx - footW / 2} ${top} H${w - 6} V${top + 12} H${cx + footW / 2} V${bottom} H${cx - footW / 2} Z" fill="#cfcac0" stroke="#555"/>${label(w - 8, top + 24 + (found.glassIn || 0) * k, "thickened-edge slab", "end")}` : ""}
+      ${glass}${crawl}
+      <rect x="${cx - 18}" y="${top - 70}" width="36" height="70" fill="#e7d6a8" stroke="#9a8650"/>${label(cx, top - 74, "wall", "middle")}
+      ${label(cx + footW / 2 + 6, (type.floor === "slab" ? bottom - 4 : footY + footT / 2 + 4), `footing ${found.footingWidthIn} × ${found.footingThickIn} in.`)}
+      <line x1="16" y1="${grade}" x2="16" y2="${bottom}" stroke="currentColor"/>${label(20, (grade + bottom) / 2 + 4, `${found.depthIn} in. deep`)}
+      <line x1="40" y1="${top}" x2="40" y2="${grade}" stroke="currentColor"/>${label(44, top + 10, `${found.aboveGradeIn} in. up`)}
+    </svg>`;
+  }
+
+  function paintFoundationOptions(box) {
+    const found = foundationOf(house);
+    const type = foundationType(found?.type);
+    const cards = FOUNDATION_TYPES.map((item) => {
+      const picked = item.id === type?.id;
+      const open = picked || foundationUi.open === item.id;
+      return `<div class="found-card ${picked ? "is-picked" : ""}">
+        <button type="button" class="suggest-label found-head" data-found-open="${item.id}" aria-expanded="${open}">
+          <strong>${escapeHtml(item.name)}</strong>
+          <span class="found-badge ${item.path === "engineer" ? "is-eng" : ""}">${item.path === "engineer" ? "Needs an engineer" : "From the code tables"}</span>
+        </button>
+        ${open ? `<div class="found-body">
+          <p class="fine">${escapeHtml(item.materials)}</p>
+          <p class="fine"><strong>Here:</strong> ${escapeHtml(item.fit)}</p>
+          <p class="fine"><strong>Good:</strong> ${item.pros.map(escapeHtml).join(" · ")}<br><strong>Watch:</strong> ${item.cons.map(escapeHtml).join(" · ")}</p>
+          <p class="fine">Sources: ${item.sources.map((key) => `<a href="${escapeAttr(FOUNDATION_SOURCES[key].url)}" target="_blank" rel="noopener">${escapeHtml(FOUNDATION_SOURCES[key].label)}</a>`).join(" · ")}</p>
+          ${picked ? "" : `<button type="button" class="hud-pill pill-primary" data-found-pick="${item.id}">Use this foundation</button>`}
+        </div>` : ""}
+      </div>`;
+    }).join("");
+    let sizes = "";
+    let checks = "";
+    if (found && type) {
+      const soil = soilFor(found.soil);
+      const min = tableFooting(found.stories, type.floor, soil.psf);
+      const field = (key, label, unit = "in.") => `<label class="found-field">${escapeHtml(label)} <input type="text" inputmode="decimal" data-found-field="${key}" value="${escapeAttr(String(found[key] ?? ""))}"> ${unit}</label>`;
+      const mine = warnings.filter((item) => String(item.ruleId || "").startsWith("foundation."));
+      sizes = `<section class="solar-sec">
+        <p class="opt-label">Soil</p>
+        <div class="seg">${SOILS.map((item) => `<button type="button" class="chip" data-found-soil="${item.id}" aria-pressed="${found.soil === item.id}" title="${escapeAttr(`${item.detail ? `${item.detail} · ` : ""}${item.psf.toLocaleString()} psf`)}">${escapeHtml(item.label)}</button>`).join("")}</div>
+        <p class="fine">Sized for ${soil.psf.toLocaleString()} psf (IRC Table R401.4.1).</p>
+        <p class="opt-label">Stories</p>
+        <div class="seg">${[1, 2].map((n) => `<button type="button" class="chip" data-found-stories="${n}" aria-pressed="${found.stories === n}">${n}</button>`).join("")}</div>
+      </section>
+      <section class="solar-sec">
+        <p class="opt-label">Sizes</p>
+        <div class="found-fields">
+          ${field("footingWidthIn", "Footing width")}${field("footingThickIn", "Footing thickness")}
+          ${field("depthIn", "Bottom below ground")}${field("aboveGradeIn", "Top above ground")}
+          ${type.floor === "crawl" ? field("stemThickIn", "Stem wall thickness") + field("crawlIn", "Crawl space height") : ""}
+          ${type.id === "slab-glass" ? field("glassIn", "Glass gravel depth") : ""}
+          ${type.id === "helical" ? field("pileSpacingFt", "Pile spacing", "ft") : ""}
+        </div>
+        <p class="fine">Code table minimum for ${found.stories} ${found.stories === 1 ? "story" : "stories"} on this soil: ${min.widthIn} × ${min.thickIn} in. <button type="button" class="chip" data-found-min>Use it</button></p>
+        <p class="fine">Table R403.1(1) is printed by snow band; this uses the lowest band (25 psf ground snow). Jefferson County lists a 25 psf roof snow load, 30 psf in Brinnon and the West End: confirm the band with the county.</p>
+        <button type="button" class="chip" data-found-drains aria-pressed="${!!found.drains}">Footing drain ${found.drains ? "on" : "off"}</button>
+        ${stemNote(type)}
+      </section>
+      <section class="solar-sec">${foundationSection(found, type)}</section>
+      <section class="solar-sec"><p class="opt-label">Checks (${mine.length})</p>
+        ${mine.length ? mine.map((item) => `<div class="suggest-row export-row">
+          <button type="button" class="suggest-label" data-found-show="${escapeAttr(item.id)}" title="${escapeAttr(item.why || "")}"><span class="sev sev-${escapeAttr(item.severity)}">${item.severity === "blocker" ? "Must fix" : item.severity === "tip" ? "Tip" : "Check"}</span> ${escapeHtml(item.title)}</button>
+          ${item.fix?.id ? `<button type="button" class="hud-pill" data-fix-finding="${escapeAttr(item.id)}">${escapeHtml(item.fix.label || "Fix")}</button>` : ""}
+          <p class="fine">${escapeHtml(item.why || "")} <span class="fine">${escapeHtml(`${item.citation?.code || ""} ${item.citation?.section || ""}${item.citation?.confirmSection ? " · confirm section" : ""}`)}</span></p>
+        </div>`).join("") : `<p class="fine">No code problems with these sizes.</p>`}
+      </section>
+      <section class="solar-sec"><p class="opt-label">What the inspector looks for here</p>
+        <ul class="fine found-guide">${foundationGuidance(house).map((item) => `<li>${escapeHtml(item.text)} <a href="${escapeAttr(item.source.url)}" target="_blank" rel="noopener">Source</a></li>`).join("")}</ul>
+        <button type="button" class="chip" data-found-remove>Remove the foundation</button>
+      </section>`;
+    }
+    box.innerHTML = `<div class="solar-panel improve-panel export-panel found-panel">
+      <p class="fine">Port Townsend: footings at least 12 in. deep (the frost depth), seismic category D2, wet glacial soils in winter. ${type ? `Using: <strong>${escapeHtml(type.name)}</strong>.` : "Pick a type to draw it under the outside walls."}</p>
+      <section class="solar-sec">${cards}</section>
+      ${sizes}${checks}
+    </div>`;
+    box.querySelectorAll("[data-found-open]").forEach((button) => button.addEventListener("click", () => {
+      foundationUi.open = foundationUi.open === button.dataset.foundOpen ? "" : button.dataset.foundOpen;
+      optionsKey = "";
+      publish();
+    }));
+    box.querySelectorAll("[data-found-pick]").forEach((button) => button.addEventListener("click", () => pickFoundation(button.dataset.foundPick)));
+    box.querySelectorAll("[data-found-soil]").forEach((button) => button.addEventListener("click", () => setFoundation({ soil: button.dataset.foundSoil }, "setting the soil")));
+    box.querySelectorAll("[data-found-stories]").forEach((button) => button.addEventListener("click", () => setFoundation({ stories: Number(button.dataset.foundStories) }, "setting the stories")));
+    box.querySelectorAll("[data-found-field]").forEach((input) => {
+      input.addEventListener("keydown", (event) => event.stopPropagation());
+      typedNumber(input, (value) => setFoundation({ [input.dataset.foundField]: value }, "changing a foundation size"), { min: 0 });
+    });
+    box.querySelector("[data-found-min]")?.addEventListener("click", () => {
+      const min = tableFooting(found.stories, type.floor, soilFor(found.soil).psf);
+      setFoundation({ footingWidthIn: Math.max(found.footingWidthIn, min.widthIn), footingThickIn: Math.max(found.footingThickIn, min.thickIn) }, "using the table footing");
+    });
+    box.querySelector("[data-found-drains]")?.addEventListener("click", () => setFoundation({ drains: !found.drains }, found.drains ? "removing the footing drain" : "adding a footing drain"));
+    box.querySelector("[data-found-remove]")?.addEventListener("click", () => setFoundation(null, "removing the foundation"));
+    box.querySelectorAll("[data-found-show]").forEach((button) => button.addEventListener("click", () => showFinding(warnings.find((item) => item.id === button.dataset.foundShow))));
+    bindFindingFixes(box);
+  }
+
+  function stemNote(type) {
+    if (type.floor === "slab") return `<p class="fine">The slab edge has to rise 8 in. above the ground so wood and hemp stay dry (IRC R317.1; hempcrete panel report ESR-5073).</p>`;
+    return "";
   }
 
   // Export tool: the pre-flight check.

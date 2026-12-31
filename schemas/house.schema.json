@@ -270,6 +270,26 @@
         "edition": { "enum": ["2021", "2024"], "description": "2021 codes apply to permits applied for before May 3, 2027; 2024 codes on or after (WSR 26-10-071)." }
       }
     },
+    "foundation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The Foundation tool's choice (src/foundation/foundation.js). Sizes in inches. Optional; without it the cost list keeps its foundation allowance.",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["stem-crawl", "slab-glass", "stone-stem", "rubble-trench", "helical"] },
+        "soil": { "enum": ["unknown", "clay-silt", "sand", "gravel", "rock"] },
+        "stories": { "enum": [1, 2] },
+        "footingWidthIn": { "type": "number", "minimum": 0, "maximum": 96 },
+        "footingThickIn": { "type": "number", "minimum": 0, "maximum": 48 },
+        "depthIn": { "type": "number", "minimum": 0, "maximum": 120, "description": "Footing bottom below the lowest ground along it." },
+        "aboveGradeIn": { "type": "number", "minimum": 0, "maximum": 120, "description": "Top of the foundation above finished grade." },
+        "stemThickIn": { "type": "number", "minimum": 0, "maximum": 36 },
+        "crawlIn": { "type": "number", "minimum": 0, "maximum": 96, "description": "Crawl-space ground to the underside of the floor joists." },
+        "glassIn": { "type": "number", "minimum": 0, "maximum": 36, "description": "Compacted foamed-glass gravel under a slab." },
+        "pileSpacingFt": { "type": "number", "minimum": 1, "maximum": 20 },
+        "drains": { "type": "boolean" }
+      }
+    },
     "permits": {
       "type": "object",
       "additionalProperties": false,

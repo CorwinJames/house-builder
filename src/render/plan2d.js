@@ -1509,6 +1509,7 @@ export function createPlanView(canvas, initialHouse) {
     drawConstraintBadges();
     drawGuides();
     drawAlignGuides();
+    drawFoundation();
     drawReviewMarks();
     drawCompass();
     drawWatermark();
@@ -2627,6 +2628,47 @@ export function createPlanView(canvas, initialHouse) {
       ctx.textAlign = "left";
       ctx.fillText(guide.label, left + 6, top + 16);
       ctx.setLineDash([5, 4]);
+    }
+    ctx.restore();
+  }
+
+  /** Foundation tool: the footing under each outside wall, its anchor bolts, and walls that need a stepped footing. */
+  function drawFoundation() {
+    const found = overlay?.foundation;
+    if (!found?.runs?.length) return;
+    ctx.save();
+    for (const run of found.runs) {
+      const dx = run.end.x - run.start.x;
+      const dy = run.end.y - run.start.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * run.widthFt / 2;
+      const ny = (dx / len) * run.widthFt / 2;
+      const corners = [
+        [run.start.x + nx, run.start.y + ny],
+        [run.end.x + nx, run.end.y + ny],
+        [run.end.x - nx, run.end.y - ny],
+        [run.start.x - nx, run.start.y - ny],
+      ].map(([x, y]) => worldToScreen(x, y));
+      ctx.beginPath();
+      corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = run.stepped ? "rgba(201, 42, 42, 0.18)" : "rgba(140, 120, 90, 0.22)";
+      ctx.fill();
+      ctx.setLineDash([6, 3]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = run.stepped ? "#C92A2A" : "#4A3B22";
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const bolt of run.bolts || []) {
+        const p = worldToScreen(bolt.x, bolt.y);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#1F1F1F";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }

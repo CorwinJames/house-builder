@@ -1718,6 +1718,81 @@
       "url": "",
       "dateChecked": "2026-11-16",
       "note": "No published price for a stone-faced earth platform was checked."
+    },
+    {
+      "id": "foundation-concrete",
+      "name": "Ready-mix concrete for footings and stem walls (ask for Type IL cement)",
+      "category": "foundation",
+      "kind": "material",
+      "unit": "cubic yard",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-30",
+      "note": "No published Port Townsend ready-mix price was found. A local plant quote goes in cost overrides."
+    },
+    {
+      "id": "foundation-rebar",
+      "name": "No. 4 reinforcing bar",
+      "category": "foundation",
+      "kind": "material",
+      "unit": "linear foot",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-30"
+    },
+    {
+      "id": "anchor-bolt",
+      "name": "1/2 in. anchor bolt with 3 × 3 × 1/4 in. plate washer",
+      "category": "foundation",
+      "kind": "material",
+      "unit": "each",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-30"
+    },
+    {
+      "id": "foamed-glass-gravel",
+      "name": "Foamed glass gravel (Glavel), sub-slab insulation and drainage",
+      "category": "foundation",
+      "kind": "material",
+      "unit": "cubic yard",
+      "amount": 65,
+      "sourceType": "published-price",
+      "sourceName": "JLC product note: Glavel $65 per cubic yard plus ground transit",
+      "url": "https://www.jlconline.com/products-tools/foundations-framing/foam-glass-aggregate_o",
+      "dateChecked": "2026-12-30",
+      "note": "Older trade-press price; freight from Vermont is extra. Get a current quote."
+    },
+    {
+      "id": "rubble-stone",
+      "name": "Clean crushed stone for a rubble trench",
+      "category": "foundation",
+      "kind": "material",
+      "unit": "cubic yard",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-30"
+    },
+    {
+      "id": "helical-pile",
+      "name": "Helical pile, installed",
+      "category": "foundation",
+      "kind": "material",
+      "unit": "each",
+      "amount": null,
+      "sourceType": "published-price",
+      "sourceName": "Price needed",
+      "url": "",
+      "dateChecked": "2026-12-30",
+      "note": "Set by the engineer's design and the installer's bid."
     }
   ]
 }

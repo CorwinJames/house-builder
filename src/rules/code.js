@@ -297,6 +297,14 @@ function edgeFails(span, stations, reach) {
 }
 
 const FIXES = {
+  /** Foundation tool: set the sizes a foundation finding asks for. */
+  "foundation-set"(house, finding) {
+    const patch = finding?.fix?.foundation;
+    if (!patch || !house?.foundation?.type) return null;
+    const next = structuredClone(house);
+    next.foundation = { ...next.foundation, ...patch };
+    return next;
+  },
   "make-gfci"(house, finding) {
     const next = structuredClone(house);
     const device = next.electrical?.devices?.find((item) => item.id === finding.target?.id);
