@@ -1,3 +1,4 @@
+import { foundationQuantities } from "../foundation/foundation.js";
 import assumptions from "../../data/cost-assumptions.json" with { type: "json" };
 import { assemblyById } from "../build/catalog.js";
 import { electricalBom } from "../electrical/design.js";
@@ -333,7 +334,9 @@ export function takeoff(house, options = {}) {
     const footprint = separated
       ? heatedBuildings.heated + heatedBuildings.studio
       : (house.footprint?.width || 0) * (house.footprint?.depth || 0);
-    for (const id of ["allowance-foundation", "allowance-slab", "allowance-roof"]) {
+    const foundationRows = foundationQuantities(house, options.phase || "full");
+    for (const row of foundationRows) add({ ...row, category: "foundation", kind: "material" });
+    for (const id of [...(foundationRows.length ? [] : ["allowance-foundation"]), "allowance-slab", "allowance-roof"]) {
       add({
         id,
         category: "allowances",
